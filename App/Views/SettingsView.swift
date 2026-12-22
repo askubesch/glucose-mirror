@@ -55,6 +55,18 @@ struct SettingsView: View {
                 Text("For a direct Bluetooth connection with no internet, enter your Dexcom G6 serial under Pair New Sensor below. Nightscout here is an optional backup, used only when no serial is set. Token is optional, only if your site needs one.")
             }
 
+            Section {
+                TextField("Dexcom username", text: $settings.shareUsername)
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
+                SecureField("Dexcom password", text: $settings.sharePassword)
+                Toggle("Outside the US", isOn: $settings.shareOutsideUS)
+            } header: {
+                Text("Dexcom Share")
+            } footer: {
+                Text("Another internet option, used when no sensor is paired and no Nightscout site is set. Sign in with your Dexcom account that has Share turned on.")
+            }
+
             Section("CGM") {
                 NavigationLink { AlertsView() } label: {
                     LabeledRow(title: "Alerts", value: "")
@@ -122,7 +134,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "26.0")
+            LabeledRow(title: "Version", value: "27.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)

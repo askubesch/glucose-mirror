@@ -38,12 +38,20 @@ final class CGMController: ObservableObject {
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
             ns.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: ns)
+        } else if !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty
+                    && !settings.sharePassword.isEmpty {
+            status = "Connecting…"
+            let share = DexcomShareSource(username: settings.shareUsername,
+                                          password: settings.sharePassword,
+                                          outsideUS: settings.shareOutsideUS)
+            share.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            swap(to: share)
         } else {
             source?.stop()
             source = nil
             sourceName = ""
             store.replaceAll([])
-            status = "Add your Dexcom serial in Settings to connect"
+            status = "Pair a sensor, or add Nightscout or Dexcom Share in Settings"
         }
     }
 

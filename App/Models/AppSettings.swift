@@ -51,6 +51,9 @@ final class AppSettings: ObservableObject {
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
     @Published var nightscoutToken: String { didSet { d.set(nightscoutToken, forKey: "nightscoutToken") } }
+    @Published var shareUsername: String { didSet { d.set(shareUsername, forKey: "shareUsername") } }
+    @Published var sharePassword: String { didSet { d.set(sharePassword, forKey: "sharePassword") } }
+    @Published var shareOutsideUS: Bool { didSet { d.set(shareOutsideUS, forKey: "shareOutsideUS") } }
 
     init() {
         darkMode = d.object(forKey: "darkMode") as? Bool ?? false
@@ -81,6 +84,9 @@ final class AppSettings: ObservableObject {
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
+        shareUsername = d.object(forKey: "shareUsername") as? String ?? ""
+        sharePassword = d.object(forKey: "sharePassword") as? String ?? ""
+        shareOutsideUS = d.object(forKey: "shareOutsideUS") as? Bool ?? false
     }
 
     var sensorType: SensorType {
@@ -93,14 +99,13 @@ final class AppSettings: ObservableObject {
         set { nightscoutSensorRaw = newValue.rawValue }
     }
 
-    /// Whether the live data is coming from Nightscout rather than a direct
-    /// Bluetooth pairing. A transmitter serial means a direct pairing.
-    var usingNightscout: Bool {
-        transmitterID.trimmingCharacters(in: .whitespaces).isEmpty
-            && !nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty
+    /// A transmitter serial means a direct Bluetooth pairing. With none, the
+    /// data is coming from an internet source (Nightscout or Dexcom Share).
+    var usingDirectPairing: Bool {
+        !transmitterID.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     /// The sensor name to show: the paired sensor when connected over Bluetooth,
-    /// or your chosen label when the data is coming from Nightscout.
-    var displaySensor: SensorType { usingNightscout ? nightscoutSensor : sensorType }
+    /// or your chosen label when the data is pulled from Nightscout or Share.
+    var displaySensor: SensorType { usingDirectPairing ? sensorType : nightscoutSensor }
 }
