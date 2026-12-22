@@ -42,6 +42,13 @@ struct SettingsView: View {
                         Text(controller.status).foregroundColor(.secondary)
                     }
                 }
+
+                Picker("Show as", selection: Binding(
+                    get: { settings.nightscoutSensor },
+                    set: { settings.nightscoutSensor = $0 }
+                )) {
+                    ForEach(SensorType.allCases) { Text("Dexcom \($0.rawValue)").tag($0) }
+                }
             } header: {
                 Text("Data")
             } footer: {
@@ -115,7 +122,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "24.0")
+            LabeledRow(title: "Version", value: "25.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)

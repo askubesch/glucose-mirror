@@ -2,11 +2,13 @@ import SwiftUI
 import Combine
 
 enum SensorType: String, CaseIterable, Identifiable {
+    case g4 = "G4"
     case g6 = "G6"
     case g7 = "G7"
     var id: String { rawValue }
     var pairingHint: String {
         switch self {
+        case .g4: return "Keep the G4 Share receiver nearby and powered on, cradled with the transmitter."
         case .g6: return "Enter the transmitter serial number from the back of the transmitter."
         case .g7: return "Hold the phone near a freshly applied sensor and enter the 4-digit sensor code."
         }
@@ -26,6 +28,8 @@ final class AppSettings: ObservableObject {
     @Published var urgentHigh: Int { didSet { d.set(urgentHigh, forKey: "urgentHigh") } }
     @Published var graphHeight: Int { didSet { d.set(graphHeight, forKey: "graphHeight") } }
     @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
+    // What the sensor label reads when the data is coming from Nightscout.
+    @Published var nightscoutSensorRaw: String { didSet { d.set(nightscoutSensorRaw, forKey: "nightscoutSensorRaw") } }
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
     @Published var alertsEnabled: Bool { didSet { d.set(alertsEnabled, forKey: "alertsEnabled") } }
     @Published var urgentLowOn: Bool { didSet { d.set(urgentLowOn, forKey: "urgentLowOn") } }
@@ -56,6 +60,7 @@ final class AppSettings: ObservableObject {
         urgentHigh = d.object(forKey: "urgentHigh") as? Int ?? 230
         graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
+        nightscoutSensorRaw = d.object(forKey: "nightscoutSensorRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
         alertsEnabled = d.object(forKey: "alertsEnabled") as? Bool ?? false
         urgentLowOn = d.object(forKey: "urgentLowOn") as? Bool ?? true
@@ -82,4 +87,20 @@ final class AppSettings: ObservableObject {
         get { SensorType(rawValue: sensorTypeRaw) ?? .g6 }
         set { sensorTypeRaw = newValue.rawValue }
     }
+
+    var nightscoutSensor: SensorType {
+        get { SensorType(rawValue: nightscoutSensorRaw) ?? .g6 }
+        set { nightscoutSensorRaw = newValue.rawValue }
+    }
+
+    /// Whether the live data is coming from Nightscout rather than a direct
+    /// Bluetooth pairing. A transmitter serial means a direct pairing.
+    var usingNightscout: Bool {
+        transmitterID.trimmingCharacters(in: .whitespaces).isEmpty
+            && !nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// The sensor name to show: the paired sensor when connected over Bluetooth,
+    /// or your chosen label when the data is coming from Nightscout.
+    var displaySensor: SensorType { usingNightscout ? nightscoutSensor : sensorType }
 }

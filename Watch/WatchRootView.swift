@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The Dexcom G6 watch face: black background, gray "Dexcom G6", a large number
-/// that is white in range, yellow when high, red when low, a thin trend arrow,
-/// and the dark graph. Swipe left or right to cycle the time scale; it wraps.
+/// The Dexcom G6 watch face: black background, gray "Dexcom Gx" label that
+/// follows the active sensor, a plain-sans number that is white in range,
+/// yellow when high, red when low, a thin trend arrow, and a tall graph that
+/// fills the bottom of the screen edge to edge. Swipe to cycle the time scale.
 struct WatchRootView: View {
     @EnvironmentObject var store: GlucoseStore
     @EnvironmentObject var settings: AppSettings
@@ -10,7 +11,7 @@ struct WatchRootView: View {
     @State private var hours: Double = 3
     private let ranges: [Double] = [1, 3, 6, 12, 24]
 
-    private let label = Color(white: 0.62)          // "Dexcom G6"
+    private let label = Color(white: 0.62)
     private let high = Color(red: 0.98, green: 0.82, blue: 0.10)
     private let low  = Color(red: 0.90, green: 0.22, blue: 0.22)
 
@@ -21,41 +22,47 @@ struct WatchRootView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("Dexcom \(settings.sensorType.rawValue)")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(label)
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Dexcom \(settings.displaySensor.rawValue)")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(label)
 
-            if let r = store.latest {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(r.value)")
-                        .font(.system(size: 42, weight: .bold, design: .rounded))
-                    trendArrow(r.trend)
-                        .font(.system(size: 24, weight: .semibold))
+                    if let r = store.latest {
+                        HStack(alignment: .center, spacing: 6) {
+                            Text("\(r.value)")
+                                .font(.system(size: 46, weight: .bold))
+                            trendArrow(r.trend)
+                                .font(.system(size: 26, weight: .semibold))
+                        }
+                        .foregroundColor(numberColor(r.value))
+                        Text("mg/dL")
+                            .font(.system(size: 13))
+                            .foregroundColor(label)
+                    } else {
+                        Text("--")
+                            .font(.system(size: 46, weight: .bold))
+                            .foregroundColor(.white)
+                        Text("mg/dL")
+                            .font(.system(size: 13))
+                            .foregroundColor(label)
+                    }
                 }
-                .foregroundColor(numberColor(r.value))
-                Text("mg/dL")
-                    .font(.system(size: 13))
-                    .foregroundColor(label)
-            } else {
-                Text("--")
-                    .font(.system(size: 42, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                Text("mg/dL")
-                    .font(.system(size: 13))
-                    .foregroundColor(label)
-            }
+                .padding(.horizontal, 4)
 
-            WatchTrendGraph(readings: store.readings(within: hours),
-                            hours: hours,
-                            now: store.now,
-                            settings: settings,
-                            scaleLabel: "\(Int(hours))HR")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, 3)
+                WatchTrendGraph(readings: store.readings(within: hours),
+                                hours: hours,
+                                now: store.now,
+                                settings: settings,
+                                scaleLabel: "\(Int(hours))HR")
+                    .frame(width: geo.size.width, height: geo.size.height * 0.48)
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.black.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
         .gesture(
             DragGesture(minimumDistance: 18)
                 .onEnded { v in
@@ -72,7 +79,6 @@ struct WatchRootView: View {
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
     }
 
-    /// Thin arrows like the real watch app. Double shows two arrows together.
     @ViewBuilder private func trendArrow(_ t: TrendDirection) -> some View {
         switch t {
         case .doubleUp:
