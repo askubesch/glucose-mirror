@@ -26,9 +26,11 @@ struct TeardropView: View {
 
     var body: some View {
         ZStack {
-            // Gray teardrop, tail rotated to the trend.
+            // Gray teardrop, tail rotated to the trend. Round-join stroke softens
+            // the tail point so the corner isn't razor sharp.
             TeardropShape()
                 .fill(tint)
+                .overlay(TeardropShape().stroke(tint, style: StrokeStyle(lineWidth: R * 0.05, lineJoin: .round)))
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
@@ -37,6 +39,11 @@ struct TeardropView: View {
             if trend != .none {
                 ArrowGlyph(double: trend.isDouble)
                     .fill(Color.white)
+                    .overlay(
+                        ArrowGlyph(double: trend.isDouble)
+                            .stroke(Color.white, style: StrokeStyle(lineWidth: arrowAlong * 0.15,
+                                                                    lineJoin: .round, lineCap: .round))
+                    )
                     .frame(width: arrowAlong, height: arrowAlong * arrowAspect)
                     .rotationEffect(.degrees(trend.pointerAngle))
                     .offset(x: arrowCenter * CGFloat(cos(angle)),
@@ -71,8 +78,9 @@ struct ArrowGlyph: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
         if double {
-            head(&p, in: CGRect(x: r.minX, y: r.minY, width: r.width * 0.52, height: r.height))
-            head(&p, in: CGRect(x: r.minX + r.width * 0.48, y: r.minY, width: r.width * 0.52, height: r.height))
+            // two chevrons with a small gap so they don't overlap
+            head(&p, in: CGRect(x: r.minX, y: r.minY, width: r.width * 0.46, height: r.height))
+            head(&p, in: CGRect(x: r.minX + r.width * 0.54, y: r.minY, width: r.width * 0.46, height: r.height))
         } else {
             head(&p, in: r)
         }
@@ -84,7 +92,7 @@ struct ArrowGlyph: Shape {
         p.move(to: apex)
         p.addLine(to: CGPoint(x: backX, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: backX, y: r.maxY),
-                       control: CGPoint(x: r.minX + r.width * 0.30, y: r.midY))   // concave back
+                       control: CGPoint(x: r.minX + r.width * 0.14, y: r.midY))   // shallow concave back
         p.closeSubpath()
     }
 }
