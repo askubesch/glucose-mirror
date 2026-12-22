@@ -70,10 +70,11 @@ struct TeardropShape: Shape {
         let R = rect.width * 0.35
         let c = CGPoint(x: rect.midX, y: rect.midY)
         let tip = 1.42 * R
-        let a = acos(1.0 / 1.42)           // tangent angle
+        let a = acos(1.0 / 1.42)           // tangent angle (Double)
+        let ca = CGFloat(cos(a)), sa = CGFloat(sin(a))
 
         p.move(to: CGPoint(x: c.x + tip, y: c.y))
-        p.addLine(to: CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a)))     // lower tangent
+        p.addLine(to: CGPoint(x: c.x + R * ca, y: c.y + R * sa))             // lower tangent
         p.addArc(center: c, radius: R,
                  startAngle: .radians(a), endAngle: .radians(2 * .pi - a),
                  clockwise: false)                                           // major arc
