@@ -40,6 +40,14 @@ jobs:
         run: |
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
           echo "App at: $APP"
+          WATCHAPP=$(find "$APP/Watch" -maxdepth 1 -name "*.app" 2>/dev/null | head -1)
+          if [ -n "$WATCHAPP" ]; then
+            echo "Forcing watch UIDeviceFamily=[4] on $WATCHAPP"
+            /usr/libexec/PlistBuddy -c "Delete :UIDeviceFamily" "$WATCHAPP/Info.plist" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily array" "$WATCHAPP/Info.plist"
+            /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily:0 integer 4" "$WATCHAPP/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$WATCHAPP/Info.plist"
+          fi
           mkdir -p payload_root/Payload
           cp -R "$APP" payload_root/Payload/
           cd payload_root
