@@ -26,13 +26,15 @@ final class CGMController: ObservableObject {
             log = []
             let g6 = DexcomG6Source(transmitterID: serial)
             g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
-            g6.onLog = { [weak self] line in
-                DispatchQueue.main.async {
-                    self?.log.append(line)
-                    if let n = self?.log.count, n > 60 { self?.log.removeFirst(n - 60) }
-                }
-            }
+            g6.onLog = appendLog
             swap(to: g6)
+        } else if settings.sensorType == .g7 && !serial.isEmpty {
+            status = "Starting Bluetooth…"
+            log = []
+            let g7 = DexcomG7Source(pairingCode: serial)
+            g7.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            g7.onLog = appendLog
+            swap(to: g7)
         } else if !url.isEmpty {
             status = "Connecting…"
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
@@ -52,6 +54,13 @@ final class CGMController: ObservableObject {
             sourceName = ""
             store.replaceAll([])
             status = "Pair a sensor, or add Nightscout or Dexcom Share in Settings"
+        }
+    }
+
+    private func appendLog(_ line: String) {
+        DispatchQueue.main.async {
+            self.log.append(line)
+            if self.log.count > 60 { self.log.removeFirst(self.log.count - 60) }
         }
     }
 
