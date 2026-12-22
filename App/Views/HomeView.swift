@@ -155,9 +155,11 @@ struct HomeView: View {
     }
 
     // Swipe left widens (more hours), swipe right tightens (fewer hours).
+    // Wraps around so you can keep swiping one way through all the scales.
     private func step(widen: Bool) {
         guard let i = ranges.firstIndex(of: hours) else { hours = 3; return }
-        let next = widen ? min(i + 1, ranges.count - 1) : max(i - 1, 0)
+        let n = ranges.count
+        let next = widen ? (i + 1) % n : (i - 1 + n) % n
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
     }
 
