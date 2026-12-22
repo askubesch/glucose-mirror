@@ -164,8 +164,9 @@ struct HomeView: View {
     private var colored: Bool { dark && settings.colorByRange }
 
     private func ringColor(_ value: Int) -> Color {
+        // Light mode and dark-without-color keep the G6 gray teardrop regardless of value.
         colored ? Theme.nightscout(for: value, settings: settings)
-                : Theme.tint(Theme.range(for: value, settings: settings))
+                : Color(red: 0.569, green: 0.569, blue: 0.584)   // #919195
     }
     private func numberColor(_ value: Int) -> Color {
         colored ? Theme.nightscout(for: value, settings: settings)

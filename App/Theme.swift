@@ -17,7 +17,7 @@ enum Theme {
         switch r {
         case .urgentLow: return Color(red: 0.82, green: 0.09, blue: 0.11)   // red
         case .low:       return Color(red: 0.90, green: 0.20, blue: 0.22)   // soft red
-        case .inRange:   return Color(red: 0.56, green: 0.56, blue: 0.58)   // gray
+        case .inRange:   return Color(red: 0.569, green: 0.569, blue: 0.584) // gray #919195
         case .high:      return Color(red: 0.91, green: 0.64, blue: 0.24)   // amber
         }
     }
@@ -37,17 +37,17 @@ enum Theme {
     // green in range, yellow just outside, red past the urgent cutoffs.
     static func nightscout(for value: Int, settings: AppSettings) -> Color {
         if value < settings.urgentLow || value > settings.urgentHigh {
-            return Color(red: 0.95, green: 0.21, blue: 0.18)   // red
+            return Color(red: 0.627, green: 0.067, blue: 0.106) // red #A0111B
         }
         if value < settings.low || value > settings.high {
-            return Color(red: 1.0, green: 0.82, blue: 0.0)     // yellow
+            return Color(red: 1.0, green: 0.82, blue: 0.0)      // yellow
         }
-        return Color(red: 0.26, green: 0.86, blue: 0.22)       // green
+        return Color(red: 0.333, green: 0.651, blue: 0.090)     // green #55A617
     }
 
     static func dot(_ dark: Bool) -> Color { dark ? .white : .black }
     static func background(_ dark: Bool) -> Color { dark ? .black : .white }
     static func primaryText(_ dark: Bool) -> Color { dark ? .white : Color(red: 0.23, green: 0.23, blue: 0.25) }
     static func secondaryText(_ dark: Bool) -> Color { dark ? Color(white: 0.6) : Color(white: 0.55) }
-    static func innerDisc(_ dark: Bool) -> Color { dark ? Color(white: 0.16) : Color(red: 0.91, green: 0.91, blue: 0.92) }
+    static func innerDisc(_ dark: Bool) -> Color { dark ? Color(white: 0.10) : Color(red: 0.859, green: 0.859, blue: 0.859) }
 }

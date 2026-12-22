@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// The Dexcom G6 teardrop: a gray dial with a thin white line, a large inner
-/// disc with the number, and a clean gray tail holding a crisp white triangle
-/// pointing to the trend.
+/// The Dexcom G6 reading: a gray teardrop whose tail points to the trend, a
+/// thin white ring, a light-grey inner disc with the number, and the real
+/// SingleArrow / DoubleArrow asset seated in the tail. Geometry is measured
+/// from the G6 app: tail tip at 1.42R, arrow point at 1.34R, back at 1.07R,
+/// which gives the constant (non-tapering) gray margin because the asset's
+/// point and the tail's point are both 90 degrees.
 struct TeardropView: View {
     let value: Int
     let trend: TrendDirection
@@ -11,86 +14,69 @@ struct TeardropView: View {
     let stale: Bool
     let dark: Bool
 
-    private let size: CGFloat = 172
-
+    private let size: CGFloat = 196
+    private var R: CGFloat { size * 0.35 }
     private var tint: Color { stale ? Color(white: dark ? 0.35 : 0.72) : ringColor }
+
+    // Arrow native aspect (height / width) of the cropped assets.
+    private var arrowAspect: CGFloat { trend.isDouble ? 176.0 / 168.0 : 196.0 / 108.0 }
+    private var arrowAlong: CGFloat { (trend.isDouble ? 0.46 : 0.274) * R }
+    private var arrowCenter: CGFloat { (trend.isDouble ? 1.12 : 1.207) * R }
+    private var angle: Double { trend.pointerAngle * .pi / 180 }
 
     var body: some View {
         ZStack {
-            // Gray dial + gray tail, rotated so the tail points to the trend.
+            // Gray teardrop, tail rotated to the trend.
             TeardropShape()
                 .fill(tint)
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
-            // Crisp white triangle in the tail, rotated with it.
-            ArrowTriangle()
-                .stroke(Color.white, style: StrokeStyle(lineWidth: 4.5, lineJoin: .round))
-                .frame(width: size, height: size)
-                .rotationEffect(.degrees(trend.pointerAngle))
+            // Real trend arrow asset in the tail, rotated with the tail.
+            if trend != .none {
+                Image(trend.isDouble ? "DoubleArrow" : "SingleArrow")
+                    .resizable()
+                    .frame(width: arrowAlong, height: arrowAlong * arrowAspect)
+                    .rotationEffect(.degrees(trend.pointerAngle))
+                    .offset(x: arrowCenter * CGFloat(cos(angle)),
+                            y: arrowCenter * CGFloat(sin(angle)))
+            }
 
-            // Thin standalone white line, then the large inner disc.
+            // Thin true-white ring, then the light-grey inner disc.
             Circle()
-                .fill(Theme.background(dark))
-                .frame(width: size * 0.675, height: size * 0.675)
+                .fill(Color.white)
+                .frame(width: 2 * R * 0.855, height: 2 * R * 0.855)
             Circle()
                 .fill(Theme.innerDisc(dark))
-                .frame(width: size * 0.645, height: size * 0.645)
+                .frame(width: 2 * R * 0.80, height: 2 * R * 0.80)
 
-            VStack(spacing: -2) {
+            VStack(spacing: -1) {
                 Text("\(value)")
-                    .font(.system(size: 47, weight: .semibold))
+                    .font(.system(size: R * 0.60, weight: .bold))
                     .foregroundColor(stale ? Theme.secondaryText(dark) : numberColor)
                 Text("mg/dL")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(Color(white: dark ? 0.72 : 0.40))
+                    .font(.system(size: R * 0.185, weight: .medium))
+                    .foregroundColor(Color(white: dark ? 0.72 : 0.42))
             }
         }
         .frame(width: size, height: size)
     }
 }
 
-/// Dial plus a clean round-tipped gray tail.
+/// Circle of radius R plus a tangent tail coming to a 90-degree point at 1.42R.
 struct TeardropShape: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
-        let s = min(rect.width, rect.height)
+        let R = rect.width * 0.35
         let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = s / 2 * 0.76
+        let tip = 1.42 * R
+        let a = acos(1.0 / 1.42)           // tangent angle
 
-        p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-
-        let tip = CGPoint(x: c.x + s / 2 * 0.99, y: c.y)
-        let baseHalf = r * 0.54
-        let baseX = c.x + r * 0.45
-        let topBase = CGPoint(x: baseX, y: c.y - baseHalf)
-        let botBase = CGPoint(x: baseX, y: c.y + baseHalf)
-        let topNear = CGPoint(x: topBase.x + (tip.x - topBase.x) * 0.82, y: topBase.y + (tip.y - topBase.y) * 0.82)
-        let botNear = CGPoint(x: botBase.x + (tip.x - botBase.x) * 0.82, y: botBase.y + (tip.y - botBase.y) * 0.82)
-        var tri = Path()
-        tri.move(to: topBase)
-        tri.addLine(to: topNear)
-        tri.addQuadCurve(to: botNear, control: tip)
-        tri.addLine(to: botBase)
-        tri.closeSubpath()
-        p.addPath(tri)
-        return p
-    }
-}
-
-/// A closed right-pointing triangle that sits in the tail, outside the disc.
-struct ArrowTriangle: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = min(rect.width, rect.height)
-        let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = s / 2 * 0.76
-        let backX = c.x + r * 0.95
-        let tipX = c.x + s / 2 * 0.92
-        let half = r * 0.26
-        var p = Path()
-        p.move(to: CGPoint(x: backX, y: c.y - half))
-        p.addLine(to: CGPoint(x: tipX, y: c.y))
-        p.addLine(to: CGPoint(x: backX, y: c.y + half))
+        p.move(to: CGPoint(x: c.x + tip, y: c.y))
+        p.addLine(to: CGPoint(x: c.x + R * cos(a), y: c.y + R * sin(a)))     // lower tangent
+        p.addArc(center: c, radius: R,
+                 startAngle: .radians(a), endAngle: .radians(2 * .pi - a),
+                 clockwise: false)                                           // major arc
         p.closeSubpath()
         return p
     }

@@ -6,7 +6,7 @@ import SwiftUI
 struct AlertsView: View {
     @EnvironmentObject var settings: AppSettings
 
-    private let sounds = ["Classic", "Chime", "Bells", "Marimba", "Radar", "Pulse"]
+    private let sounds = ["High Alert", "Low Alert"]
 
     private var masterOn: Bool { settings.alertsEnabled }
 

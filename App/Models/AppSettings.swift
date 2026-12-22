@@ -55,7 +55,7 @@ final class AppSettings: ObservableObject {
         urgentHighOn = d.object(forKey: "urgentHighOn") as? Bool ?? true
         sharingOn = d.object(forKey: "sharingOn") as? Bool ?? false
         alertStyle = d.object(forKey: "alertStyle") as? String ?? "sound"
-        alertSound = d.object(forKey: "alertSound") as? String ?? "Classic"
+        alertSound = d.object(forKey: "alertSound") as? String ?? "High Alert"
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
