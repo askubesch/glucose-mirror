@@ -42,7 +42,7 @@ struct TeardropView: View {
                     .overlay(
                         ArrowGlyph(double: trend.isDouble)
                             .stroke(Color.white, style: StrokeStyle(lineWidth: arrowAlong * 0.15,
-                                                                    lineJoin: .round, lineCap: .round))
+                                                                    lineCap: .round, lineJoin: .round))
                     )
                     .frame(width: arrowAlong, height: arrowAlong * arrowAspect)
                     .rotationEffect(.degrees(trend.pointerAngle))
