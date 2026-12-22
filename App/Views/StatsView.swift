@@ -16,22 +16,35 @@ struct StatsView: View {
     private let cLow = Color(red: 0.90, green: 0.32, blue: 0.32)
     private let cVeryLow = Color(red: 0.80, green: 0.12, blue: 0.12)
 
-    var body: some View {
-        List {
-            Section {
-                periodPicker
-                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-            }
+    private var dark: Bool { settings.darkMode }
+    private var cardBG: Color { Color(white: dark ? 0.12 : 0.955) }
+    private var headerLine: Color { Color(white: dark ? 0.28 : 0.82) }
+    private var screenBG: Color { Color(white: dark ? 0.0 : 1.0) }
 
-            if loading && readings.isEmpty {
-                Section { HStack { Spacer(); ProgressView(); Spacer() } }
-            } else if windowReadings.isEmpty {
-                Section { Text("No data for this range yet.").foregroundColor(.secondary) }
-            } else {
-                glucoseSection
-                timeInRangeSection
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                periodPicker
+                if !windowReadings.isEmpty {
+                    Text(dateRangeText)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if loading && readings.isEmpty {
+                    ProgressView().padding(.top, 40)
+                } else if windowReadings.isEmpty {
+                    Text("No data for this range yet.")
+                        .foregroundColor(.secondary).padding(.top, 40)
+                } else {
+                    glucoseCard
+                    timeInRangeCard
+                }
             }
+            .padding(16)
         }
+        .background(screenBG.ignoresSafeArea())
         .navigationTitle("Stats")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -39,12 +52,203 @@ struct StatsView: View {
                 Button {
                     withAnimation { settings.darkMode.toggle() }
                 } label: {
-                    Image(systemName: settings.darkMode ? "sun.max.fill" : "moon.fill")
+                    Image(systemName: dark ? "sun.max.fill" : "moon.fill")
                 }
             }
         }
         .onAppear(perform: load)
         .onChange(of: days) { _ in load() }
+    }
+
+    // MARK: cards
+
+    private func card<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+            Rectangle().fill(headerLine).frame(height: 1)
+                .padding(.top, 10).padding(.bottom, 16)
+            content()
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16).fill(cardBG))
+    }
+
+    private var glucoseCard: some View {
+        card("Glucose") {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Average Glucose")
+                        .font(.system(size: 14, weight: .medium)).foregroundColor(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(Int(mean.rounded()))").font(.system(size: 46, weight: .bold))
+                        Text("mg/dL").font(.system(size: 15, weight: .medium)).foregroundColor(.secondary)
+                    }
+                }
+                HStack(alignment: .top) {
+                    statBlock("Std Deviation", "\(Int(sd.rounded()))", "mg/dL")
+                    Spacer()
+                    statBlock("GMI", String(format: "%.1f%%", gmi), "")
+                    Spacer()
+                    statBlock("Readings", "\(windowReadings.count)", "")
+                }
+            }
+        }
+    }
+
+    private var timeInRangeCard: some View {
+        card("Time in Range") {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(Int(pct(.inRange).rounded()))%")
+                        .font(.system(size: 42, weight: .heavy)).foregroundColor(cInRange)
+                    Text("In Range").font(.system(size: 16, weight: .semibold)).foregroundColor(.secondary)
+                    Spacer()
+                    if let d = inRangeDelta {
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text(d >= 0 ? "▲ \(Int(d.rounded()))%" : "▼ \(Int(abs(d).rounded()))%")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(d >= 0 ? cInRange : cLow)
+                            Text("vs prior \(days == 1 ? "24h" : "\(days)d")")
+                                .font(.system(size: 11)).foregroundColor(.secondary)
+                        }
+                    }
+                }
+
+                HStack(alignment: .center, spacing: 18) {
+                    tirBar
+                    VStack(alignment: .leading, spacing: 9) {
+                        tirRow("Very High", pct(.veryHigh), cVeryHigh, bold: false)
+                        tirRow("High", pct(.high), cHigh, bold: false)
+                        tirRow("In Range", pct(.inRange), cInRange, bold: true)
+                        tirRow("Low", pct(.low), cLow, bold: false)
+                        tirRow("Very Low", pct(.veryLow), cVeryLow, bold: false)
+                    }
+                    Spacer()
+                }
+
+                Rectangle().fill(headerLine).frame(height: 1)
+                HStack {
+                    Text("Target Range")
+                        .font(.system(size: 14, weight: .medium)).foregroundColor(.secondary)
+                    Spacer()
+                    Text("\(settings.low)–\(settings.high) mg/dL")
+                        .font(.system(size: 15, weight: .semibold))
+                }
+            }
+        }
+    }
+
+    // bar with black dividers between the colored segments
+    private var tirBar: some View {
+        let segs: [(Double, Color)] = [
+            (pct(.veryHigh), cVeryHigh), (pct(.high), cHigh), (pct(.inRange), cInRange),
+            (pct(.low), cLow), (pct(.veryLow), cVeryLow)
+        ].filter { $0.0 > 0 }
+        let h: CGFloat = 158
+        return VStack(spacing: 0) {
+            ForEach(Array(segs.enumerated()), id: \.offset) { i, s in
+                Rectangle().fill(s.1).frame(height: max(3, CGFloat(s.0 / 100) * h))
+                if i < segs.count - 1 {
+                    Rectangle().fill(Color.black).frame(height: 2)
+                }
+            }
+        }
+        .frame(width: 26, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+    }
+
+    private func tirRow(_ label: String, _ p: Double, _ c: Color, bold: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text("\(Int(p.rounded()))%").monospacedDigit()
+            Text(label)
+            Spacer()
+        }
+        .font(.system(size: bold ? 20 : 15, weight: bold ? .bold : .regular))
+        .foregroundColor(c)
+    }
+
+    private func statBlock(_ title: String, _ value: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundColor(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).font(.system(size: 23, weight: .bold))
+                if !unit.isEmpty { Text(unit).font(.system(size: 12)).foregroundColor(.secondary) }
+            }
+        }
+    }
+
+    // MARK: data
+
+    private func load() {
+        let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if url.isEmpty {
+            readings = store.readings
+            return
+        }
+        loading = true
+        // fetch two windows' worth so we can compute the prior-period change
+        NightscoutSource.fetchHistory(base: url, token: settings.nightscoutToken,
+                                      count: days * 288 * 2) { r in
+            readings = r
+            loading = false
+        }
+    }
+
+    private func readingsIn(_ start: Date, _ end: Date) -> [GlucoseReading] {
+        readings.filter { $0.date >= start && $0.date < end }
+    }
+
+    private var windowReadings: [GlucoseReading] {
+        let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
+        return readings.filter { $0.date >= cutoff }
+    }
+
+    private var priorReadings: [GlucoseReading] {
+        let now = Date()
+        return readingsIn(now.addingTimeInterval(-Double(days) * 2 * 86400),
+                          now.addingTimeInterval(-Double(days) * 86400))
+    }
+
+    private var dateRangeText: String {
+        let f = DateFormatter(); f.dateFormat = "MMM d"
+        let fy = DateFormatter(); fy.dateFormat = "MMM d, yyyy"
+        let end = Date()
+        let start = end.addingTimeInterval(-Double(days) * 86400)
+        return "\(f.string(from: start)) – \(fy.string(from: end))"
+    }
+
+    private var vals: [Double] { windowReadings.map { Double($0.value) } }
+    private var mean: Double { vals.isEmpty ? 0 : vals.reduce(0, +) / Double(vals.count) }
+    private var sd: Double {
+        guard vals.count > 1 else { return 0 }
+        let m = mean
+        return (vals.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Double(vals.count)).squareRoot()
+    }
+    private var gmi: Double { 3.31 + 0.02392 * mean }
+
+    private var inRangeDelta: Double? {
+        let prior = priorReadings.map { Double($0.value) }
+        guard prior.count > 5 else { return nil }
+        let pv = prior.filter { $0 >= Double(settings.low) && $0 <= Double(settings.high) }.count
+        let priorPct = Double(pv) / Double(prior.count) * 100
+        return pct(.inRange) - priorPct
+    }
+
+    private enum Band { case veryLow, low, inRange, high, veryHigh }
+    private func pct(_ b: Band) -> Double {
+        guard !vals.isEmpty else { return 0 }
+        let n = vals.filter { v in
+            switch b {
+            case .veryLow: return v < Double(settings.urgentLow)
+            case .low: return v >= Double(settings.urgentLow) && v < Double(settings.low)
+            case .inRange: return v >= Double(settings.low) && v <= Double(settings.high)
+            case .high: return v > Double(settings.high) && v <= Double(settings.urgentHigh)
+            case .veryHigh: return v > Double(settings.urgentHigh)
+            }
+        }.count
+        return Double(n) / Double(vals.count) * 100
     }
 
     private var periodPicker: some View {
@@ -61,123 +265,7 @@ struct StatsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 2)
         }
-    }
-
-    private var glucoseSection: some View {
-        Section("Glucose") {
-            Text("Average Glucose").font(.subheadline).foregroundColor(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(Int(mean.rounded()))").font(.system(size: 46, weight: .bold))
-                Text("mg/dL").foregroundColor(.secondary)
-            }
-            HStack {
-                statBlock("Std Deviation", "\(Int(sd.rounded()))", "mg/dL")
-                Spacer()
-                statBlock("GMI", String(format: "%.1f%%", gmi), "")
-                Spacer()
-                statBlock("Readings", "\(windowReadings.count)", "")
-            }
-        }
-    }
-
-    private var timeInRangeSection: some View {
-        Section("Time in Range") {
-            HStack(alignment: .center, spacing: 18) {
-                tirBar
-                VStack(alignment: .leading, spacing: 7) {
-                    tirRow("Very High", pct(.veryHigh), cVeryHigh, bold: false)
-                    tirRow("High", pct(.high), cHigh, bold: false)
-                    tirRow("In Range", pct(.inRange), cInRange, bold: true)
-                    tirRow("Low", pct(.low), cLow, bold: false)
-                    tirRow("Very Low", pct(.veryLow), cVeryLow, bold: false)
-                }
-                Spacer()
-            }
-            .padding(.vertical, 4)
-            LabeledRow(title: "Target Range", value: "\(settings.low)–\(settings.high) mg/dL")
-        }
-    }
-
-    private var tirBar: some View {
-        VStack(spacing: 0) {
-            seg(pct(.veryHigh), cVeryHigh)
-            seg(pct(.high), cHigh)
-            seg(pct(.inRange), cInRange)
-            seg(pct(.low), cLow)
-            seg(pct(.veryLow), cVeryLow)
-        }
-        .frame(width: 26, height: 150)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-    }
-
-    private func seg(_ p: Double, _ c: Color) -> some View {
-        Rectangle().fill(c).frame(height: max(0, CGFloat(p / 100) * 150))
-    }
-
-    private func tirRow(_ label: String, _ p: Double, _ c: Color, bold: Bool) -> some View {
-        HStack(spacing: 6) {
-            Text("\(Int(p.rounded()))%").monospacedDigit()
-            Text(label)
-            Spacer()
-        }
-        .font(.system(size: bold ? 17 : 15, weight: bold ? .bold : .regular))
-        .foregroundColor(c)
-    }
-
-    private func statBlock(_ title: String, _ value: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundColor(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).font(.system(size: 24, weight: .bold))
-                if !unit.isEmpty { Text(unit).font(.caption).foregroundColor(.secondary) }
-            }
-        }
-    }
-
-    // MARK: data
-
-    private func load() {
-        let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if url.isEmpty {
-            readings = store.readings
-            return
-        }
-        loading = true
-        NightscoutSource.fetchHistory(base: url, token: settings.nightscoutToken,
-                                      count: days * 288) { r in
-            readings = r
-            loading = false
-        }
-    }
-
-    private var windowReadings: [GlucoseReading] {
-        let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
-        return readings.filter { $0.date >= cutoff }
-    }
-
-    private var vals: [Double] { windowReadings.map { Double($0.value) } }
-    private var mean: Double { vals.isEmpty ? 0 : vals.reduce(0, +) / Double(vals.count) }
-    private var sd: Double {
-        guard vals.count > 1 else { return 0 }
-        let m = mean
-        return (vals.reduce(0) { $0 + ($1 - m) * ($1 - m) } / Double(vals.count)).squareRoot()
-    }
-    private var gmi: Double { 3.31 + 0.02392 * mean }
-
-    private enum Band { case veryLow, low, inRange, high, veryHigh }
-    private func pct(_ b: Band) -> Double {
-        guard !vals.isEmpty else { return 0 }
-        let n = vals.filter { v in
-            switch b {
-            case .veryLow: return v < Double(settings.urgentLow)
-            case .low: return v >= Double(settings.urgentLow) && v < Double(settings.low)
-            case .inRange: return v >= Double(settings.low) && v <= Double(settings.high)
-            case .high: return v > Double(settings.high) && v <= Double(settings.urgentHigh)
-            case .veryHigh: return v > Double(settings.urgentHigh)
-            }
-        }.count
-        return Double(n) / Double(vals.count) * 100
     }
 }
