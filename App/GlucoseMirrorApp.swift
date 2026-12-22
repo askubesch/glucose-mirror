@@ -19,7 +19,7 @@ struct GlucoseMirrorApp: App {
                 .environmentObject(controller)
                 .environmentObject(settings)
                 .preferredColorScheme(settings.darkMode ? .dark : .light)
-                .onAppear { controller.useSimulator() }
+                .onAppear { controller.configure(from: settings) }
         }
     }
 }

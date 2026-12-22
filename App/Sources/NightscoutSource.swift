@@ -1,0 +1,77 @@
+import Foundation
+
+/// Pulls real readings from a Nightscout site over the internet. Great for
+/// living with the app before switching to direct sensor reading. Needs wifi
+/// or cellular; shows the last reading as stale when offline.
+final class NightscoutSource: GlucoseSource {
+    let displayName = "Nightscout"
+
+    private let base: String
+    private let token: String
+    private weak var store: GlucoseStore?
+    private var timer: Timer?
+
+    init(base: String, token: String) {
+        // Normalize: strip trailing slash.
+        var b = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        if b.hasSuffix("/") { b.removeLast() }
+        self.base = b
+        self.token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func start(into store: GlucoseStore) {
+        self.store = store
+        fetch()
+        // Nightscout updates every 5 minutes; poll every 60s to stay current.
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            self?.fetch()
+        }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    private func url() -> URL? {
+        var s = "\(base)/api/v1/entries/sgv.json?count=288"
+        if !token.isEmpty { s += "&token=\(token)" }
+        return URL(string: s)
+    }
+
+    private func fetch() {
+        guard let u = url() else { return }
+        var req = URLRequest(url: u)
+        req.timeoutInterval = 20
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self = self, let data = data,
+                  let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            else { return }
+            let readings: [GlucoseReading] = arr.compactMap { e in
+                guard let sgv = e["sgv"] as? Int,
+                      let ms = (e["date"] as? Double) ?? (e["date"] as? Int).map(Double.init)
+                else { return nil }
+                let dir = (e["direction"] as? String) ?? "NONE"
+                return GlucoseReading(value: sgv,
+                                      date: Date(timeIntervalSince1970: ms / 1000.0),
+                                      trend: Self.trend(dir))
+            }
+            guard !readings.isEmpty else { return }
+            DispatchQueue.main.async { self.store?.replaceAll(readings) }
+        }.resume()
+    }
+
+    static func trend(_ dir: String) -> TrendDirection {
+        switch dir {
+        case "DoubleUp": return .doubleUp
+        case "SingleUp": return .singleUp
+        case "FortyFiveUp": return .fortyFiveUp
+        case "Flat": return .flat
+        case "FortyFiveDown": return .fortyFiveDown
+        case "SingleDown": return .singleDown
+        case "DoubleDown": return .doubleDown
+        default: return .none
+        }
+    }
+}

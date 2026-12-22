@@ -33,7 +33,9 @@ struct TrendGraph: View {
                     func x(_ date: Date) -> CGFloat {
                         let span = hours * 3600
                         let start = now.addingTimeInterval(-span)
-                        let frac = date.timeIntervalSince(start) / span
+                        // Small right buffer so the newest dot never sits flush on the edge.
+                        let total = span * 1.04
+                        let frac = date.timeIntervalSince(start) / total
                         return CGFloat(min(1, max(0, frac))) * plot.width
                     }
 
@@ -48,23 +50,24 @@ struct TrendGraph: View {
                              with: .color(Theme.lowBand(dark)))
 
                     // Thin separators between the bands, like the original.
-                    let sep = dark ? Color.white.opacity(0.14) : Color.white
+                    let sep = dark ? Color.white.opacity(0.16) : Color.white
                     for yy in [highY, lowY] {
                         var line = Path()
                         line.move(to: CGPoint(x: 0, y: yy))
                         line.addLine(to: CGPoint(x: plot.width, y: yy))
-                        ctx.stroke(line, with: .color(sep), lineWidth: 1.5)
+                        ctx.stroke(line, with: .color(sep), lineWidth: 2)
                     }
 
                     // Dots. In dark mode they take the Nightscout green/yellow/red
                     // scale by value; in light mode they stay the plain G6 black.
                     let pts = readings
+                    let colored = dark && settings.colorByRange
                     for (i, r) in pts.enumerated() {
                         let px = x(r.date)
                         let py = y(Double(r.value))
                         let isLast = i == pts.count - 1
-                        let col = dark ? Theme.nightscout(for: r.value, settings: settings) : Theme.dot(false)
-                        let d: CGFloat = isLast ? 9 : 6
+                        let col = colored ? Theme.nightscout(for: r.value, settings: settings) : Theme.dot(false)
+                        let d: CGFloat = isLast ? 7 : 4
                         let rect = CGRect(x: px - d/2, y: py - d/2, width: d, height: d)
                         if isLast {
                             ctx.fill(Path(ellipseIn: rect), with: .color(Theme.background(dark)))

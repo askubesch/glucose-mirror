@@ -12,12 +12,11 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 topBar
                 teardropBlock
                 rangePicker
                 graph
-                Spacer(minLength: 2)
                 bottomRows
             }
             .padding(.horizontal, 16)
@@ -119,7 +118,7 @@ struct HomeView: View {
                    now: store.now,
                    settings: settings,
                    dark: dark)
-            .frame(height: 300)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .onTapGesture { showLandscape = true }
             .gesture(
@@ -163,13 +162,15 @@ struct HomeView: View {
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
     }
 
+    private var colored: Bool { dark && settings.colorByRange }
+
     private func ringColor(_ value: Int) -> Color {
-        dark ? Theme.nightscout(for: value, settings: settings)
-             : Theme.tint(Theme.range(for: value, settings: settings))
+        colored ? Theme.nightscout(for: value, settings: settings)
+                : Theme.tint(Theme.range(for: value, settings: settings))
     }
     private func numberColor(_ value: Int) -> Color {
-        dark ? Theme.nightscout(for: value, settings: settings)
-             : Theme.primaryText(false)
+        colored ? Theme.nightscout(for: value, settings: settings)
+                : Theme.primaryText(false)
     }
 
     private func label(for r: Double) -> String {

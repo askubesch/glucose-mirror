@@ -15,8 +15,9 @@ final class SimulatedSource: GlucoseSource {
     func start(into store: GlucoseStore) {
         self.store = store
         store.replaceAll(seedHistory())
-        // New sample every 30s while testing so motion is visible.
-        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+        // New sample every 5 minutes, matching a real sensor's cadence so the
+        // dots stay evenly spaced.
+        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             self?.tick()
         }
     }

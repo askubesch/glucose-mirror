@@ -29,6 +29,9 @@ final class AppSettings: ObservableObject {
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
     @Published var alertsEnabled: Bool { didSet { d.set(alertsEnabled, forKey: "alertsEnabled") } }
     @Published var sharingOn: Bool { didSet { d.set(sharingOn, forKey: "sharingOn") } }
+    @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
+    @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
+    @Published var nightscoutToken: String { didSet { d.set(nightscoutToken, forKey: "nightscoutToken") } }
 
     init() {
         darkMode = d.object(forKey: "darkMode") as? Bool ?? false
@@ -41,6 +44,9 @@ final class AppSettings: ObservableObject {
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
         alertsEnabled = d.object(forKey: "alertsEnabled") as? Bool ?? false
         sharingOn = d.object(forKey: "sharingOn") as? Bool ?? false
+        colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
+        nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
+        nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
     }
 
     var sensorType: SensorType {

@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
     @EnvironmentObject var store: GlucoseStore
+    @EnvironmentObject var controller: CGMController
 
     private let graphHeights = [250, 300, 350, 400]
 
@@ -10,9 +11,26 @@ struct SettingsView: View {
         List {
             Section("Display") {
                 Toggle("Dark Mode", isOn: $settings.darkMode)
+                Toggle("Color dots by range (dark mode)", isOn: $settings.colorByRange)
                 Picker("Graph Height", selection: $settings.graphHeight) {
                     ForEach(graphHeights, id: \.self) { Text("\($0) mg/dL").tag($0) }
                 }
+            }
+
+            Section {
+                TextField("Nightscout URL", text: $settings.nightscoutURL)
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
+                    .keyboardType(.URL)
+                TextField("Token (optional)", text: $settings.nightscoutToken)
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
+                Button("Connect") { controller.configure(from: settings) }
+                LabeledRow(title: "Source", value: controller.sourceName)
+            } header: {
+                Text("Data")
+            } footer: {
+                Text("Paste your Nightscout site address to pull your real readings over the internet. Leave it blank to use the test feed. Token is optional, only if your site needs one.")
             }
 
             Section("CGM") {
@@ -69,9 +87,9 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "1.0")
+            LabeledRow(title: "Version", value: "7.0")
             Section {
-                Text("A personal display for your own Dexcom sensor. Not a medical device. Confirm readings with a fingerstick before acting on them.")
+                Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
