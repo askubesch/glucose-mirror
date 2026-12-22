@@ -47,20 +47,21 @@ struct TrendGraph: View {
                     ctx.fill(Path(CGRect(x: 0, y: lowY, width: plot.width, height: plot.height - lowY)),
                              with: .color(Theme.lowBand(dark)))
 
-                    // Dots.
+                    // Dots. In dark mode they take the Nightscout green/yellow/red
+                    // scale by value; in light mode they stay the plain G6 black.
                     let pts = readings
-                    let dotColor = Theme.dot(dark)
                     for (i, r) in pts.enumerated() {
                         let px = x(r.date)
                         let py = y(Double(r.value))
                         let isLast = i == pts.count - 1
+                        let col = dark ? Theme.nightscout(for: r.value, settings: settings) : Theme.dot(false)
                         let d: CGFloat = isLast ? 9 : 6
                         let rect = CGRect(x: px - d/2, y: py - d/2, width: d, height: d)
                         if isLast {
                             ctx.fill(Path(ellipseIn: rect), with: .color(Theme.background(dark)))
-                            ctx.stroke(Path(ellipseIn: rect), with: .color(dotColor), lineWidth: 2)
+                            ctx.stroke(Path(ellipseIn: rect), with: .color(col), lineWidth: 2)
                         } else {
-                            ctx.fill(Path(ellipseIn: rect), with: .color(dotColor))
+                            ctx.fill(Path(ellipseIn: rect), with: .color(col))
                         }
                     }
                 }

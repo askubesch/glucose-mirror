@@ -5,7 +5,8 @@ import SwiftUI
 struct TeardropView: View {
     let value: Int
     let trend: TrendDirection
-    let tint: Color
+    let ringColor: Color
+    let numberColor: Color
     let stale: Bool
     let dark: Bool
 
@@ -15,7 +16,7 @@ struct TeardropView: View {
         ZStack {
             // Outer tinted teardrop, rotated to the trend.
             TeardropShape()
-                .fill(stale ? Color(white: dark ? 0.35 : 0.72) : tint)
+                .fill(stale ? Color(white: dark ? 0.35 : 0.72) : ringColor)
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
@@ -27,7 +28,7 @@ struct TeardropView: View {
             VStack(spacing: -2) {
                 Text("\(value)")
                     .font(.system(size: 72, weight: .semibold, design: .rounded))
-                    .foregroundColor(stale ? Theme.secondaryText(dark) : Theme.primaryText(dark))
+                    .foregroundColor(stale ? Theme.secondaryText(dark) : numberColor)
                 Text("mg/dL")
                     .font(.system(size: 20, weight: .regular))
                     .foregroundColor(Theme.secondaryText(dark))

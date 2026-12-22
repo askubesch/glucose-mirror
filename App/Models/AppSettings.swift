@@ -23,6 +23,7 @@ final class AppSettings: ObservableObject {
     @Published var high: Int { didSet { d.set(high, forKey: "highThreshold") } }
     @Published var low: Int { didSet { d.set(low, forKey: "lowThreshold") } }
     @Published var urgentLow: Int { didSet { d.set(urgentLow, forKey: "urgentLow") } }
+    @Published var urgentHigh: Int { didSet { d.set(urgentHigh, forKey: "urgentHigh") } }
     @Published var graphHeight: Int { didSet { d.set(graphHeight, forKey: "graphHeight") } }
     @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
@@ -32,6 +33,7 @@ final class AppSettings: ObservableObject {
         high = d.object(forKey: "highThreshold") as? Int ?? 180
         low = d.object(forKey: "lowThreshold") as? Int ?? 70
         urgentLow = d.object(forKey: "urgentLow") as? Int ?? 55
+        urgentHigh = d.object(forKey: "urgentHigh") as? Int ?? 230
         graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""

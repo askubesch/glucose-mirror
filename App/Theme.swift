@@ -33,6 +33,18 @@ enum Theme {
         dark ? Color(red: 0.22, green: 0.10, blue: 0.11) : Color(red: 0.98, green: 0.89, blue: 0.90)
     }
 
+    // Nightscout-style value coloring, used for dots and the number in dark mode.
+    // green in range, yellow just outside, red past the urgent cutoffs.
+    static func nightscout(for value: Int, settings: AppSettings) -> Color {
+        if value < settings.urgentLow || value > settings.urgentHigh {
+            return Color(red: 0.95, green: 0.21, blue: 0.18)   // red
+        }
+        if value < settings.low || value > settings.high {
+            return Color(red: 1.0, green: 0.82, blue: 0.0)     // yellow
+        }
+        return Color(red: 0.26, green: 0.86, blue: 0.22)       // green
+    }
+
     static func dot(_ dark: Bool) -> Color { dark ? .white : .black }
     static func background(_ dark: Bool) -> Color { dark ? .black : .white }
     static func primaryText(_ dark: Bool) -> Color { dark ? .white : Color(red: 0.23, green: 0.23, blue: 0.25) }

@@ -5,6 +5,7 @@ struct HomeView: View {
     @EnvironmentObject var settings: AppSettings
 
     @State private var hours: Double = 3
+    @State private var showLandscape = false
     private let ranges: [Double] = [1, 3, 6, 12, 24]
 
     private var dark: Bool { settings.darkMode }
@@ -23,6 +24,11 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background(dark).ignoresSafeArea())
             .navigationBarHidden(true)
+        }
+        .fullScreenCover(isPresented: $showLandscape) {
+            LandscapeGraphView(hours: $hours)
+                .environmentObject(store)
+                .environmentObject(settings)
         }
     }
 
@@ -45,11 +51,11 @@ struct HomeView: View {
     @ViewBuilder
     private var teardropBlock: some View {
         if let r = store.latest {
-            let rangeState = Theme.range(for: r.value, settings: settings)
             VStack(spacing: 6) {
                 TeardropView(value: r.value,
                              trend: r.trend,
-                             tint: Theme.tint(rangeState),
+                             ringColor: ringColor(r.value),
+                             numberColor: numberColor(r.value),
                              stale: store.isStale,
                              dark: dark)
                 Text(store.ageLabel)
@@ -58,7 +64,10 @@ struct HomeView: View {
             }
         } else {
             VStack(spacing: 6) {
-                TeardropView(value: 0, trend: .none, tint: Theme.tint(.inRange), stale: true, dark: dark)
+                TeardropView(value: 0, trend: .none,
+                             ringColor: Theme.tint(.inRange),
+                             numberColor: Theme.secondaryText(dark),
+                             stale: true, dark: dark)
                 Text("waiting for first reading")
                     .font(.system(size: 16))
                     .foregroundColor(Theme.secondaryText(dark))
@@ -90,17 +99,21 @@ struct HomeView: View {
     }
 
     private var graph: some View {
-        NavigationLink {
-            GraphDetailView(startHours: hours)
-        } label: {
-            TrendGraph(readings: store.readings(within: hours),
-                       hours: hours,
-                       now: store.now,
-                       settings: settings,
-                       dark: dark)
-                .frame(height: 300)
-        }
-        .buttonStyle(.plain)
+        TrendGraph(readings: store.readings(within: hours),
+                   hours: hours,
+                   now: store.now,
+                   settings: settings,
+                   dark: dark)
+            .frame(height: 300)
+            .contentShape(Rectangle())
+            .onTapGesture { showLandscape = true }
+            .gesture(
+                DragGesture(minimumDistance: 24)
+                    .onEnded { v in
+                        guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                        step(widen: v.translation.width < 0)
+                    }
+            )
     }
 
     private var settingsRow: some View {
@@ -119,6 +132,22 @@ struct HomeView: View {
             .padding(.vertical, 12)
         }
         .overlay(Divider(), alignment: .top)
+    }
+
+    // Swipe left widens (more hours), swipe right tightens (fewer hours).
+    private func step(widen: Bool) {
+        guard let i = ranges.firstIndex(of: hours) else { hours = 3; return }
+        let next = widen ? min(i + 1, ranges.count - 1) : max(i - 1, 0)
+        withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
+    }
+
+    private func ringColor(_ value: Int) -> Color {
+        dark ? Theme.nightscout(for: value, settings: settings)
+             : Theme.tint(Theme.range(for: value, settings: settings))
+    }
+    private func numberColor(_ value: Int) -> Color {
+        dark ? Theme.nightscout(for: value, settings: settings)
+             : Theme.primaryText(false)
     }
 
     private func label(for r: Double) -> String {
