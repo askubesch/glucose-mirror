@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The Dexcom G6-style watch face: dark only, blue number and arrow, the
-/// olive / navy / red graph. Swipe left or right to cycle the scale; it wraps
-/// so you can keep swiping one way through all of them.
+/// The Dexcom G6 watch face: black background, gray "Dexcom G6", a large number
+/// that is white in range, yellow when high, red when low, a thin trend arrow,
+/// and the dark graph. Swipe left or right to cycle the time scale; it wraps.
 struct WatchRootView: View {
     @EnvironmentObject var store: GlucoseStore
     @EnvironmentObject var settings: AppSettings
@@ -10,29 +10,40 @@ struct WatchRootView: View {
     @State private var hours: Double = 3
     private let ranges: [Double] = [1, 3, 6, 12, 24]
 
-    private let blue = Color(red: 0.45, green: 0.68, blue: 1.0)
+    private let label = Color(white: 0.62)          // "Dexcom G6"
+    private let high = Color(red: 0.98, green: 0.82, blue: 0.10)
+    private let low  = Color(red: 0.90, green: 0.22, blue: 0.22)
+
+    private func numberColor(_ v: Int) -> Color {
+        if v >= settings.high { return high }
+        if v <= settings.low { return low }
+        return .white
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Dexcom \(settings.sensorType.rawValue)")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(blue)
+                .foregroundColor(label)
 
             if let r = store.latest {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(r.value)")
                         .font(.system(size: 42, weight: .bold, design: .rounded))
-                    Text(arrow(r.trend))
-                        .font(.system(size: 26, weight: .bold))
+                    trendArrow(r.trend)
+                        .font(.system(size: 24, weight: .semibold))
                 }
-                .foregroundColor(blue)
+                .foregroundColor(numberColor(r.value))
                 Text("mg/dL")
                     .font(.system(size: 13))
-                    .foregroundColor(blue)
+                    .foregroundColor(label)
             } else {
                 Text("--")
-                    .font(.system(size: 42, weight: .bold))
-                    .foregroundColor(blue)
+                    .font(.system(size: 42, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                Text("mg/dL")
+                    .font(.system(size: 13))
+                    .foregroundColor(label)
             }
 
             WatchTrendGraph(readings: store.readings(within: hours),
@@ -41,7 +52,7 @@ struct WatchRootView: View {
                             settings: settings,
                             scaleLabel: "\(Int(hours))HR")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.top, 2)
+                .padding(.top, 3)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.black.ignoresSafeArea())
@@ -61,16 +72,19 @@ struct WatchRootView: View {
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
     }
 
-    private func arrow(_ t: TrendDirection) -> String {
+    /// Thin arrows like the real watch app. Double shows two arrows together.
+    @ViewBuilder private func trendArrow(_ t: TrendDirection) -> some View {
         switch t {
-        case .doubleUp: return "⇈"
-        case .singleUp: return "↑"
-        case .fortyFiveUp: return "↗"
-        case .flat: return "→"
-        case .fortyFiveDown: return "↘"
-        case .singleDown: return "↓"
-        case .doubleDown: return "⇊"
-        case .none: return ""
+        case .doubleUp:
+            HStack(spacing: -4) { Image(systemName: "arrow.up"); Image(systemName: "arrow.up") }
+        case .singleUp:      Image(systemName: "arrow.up")
+        case .fortyFiveUp:   Image(systemName: "arrow.up.right")
+        case .flat:          Image(systemName: "arrow.right")
+        case .fortyFiveDown: Image(systemName: "arrow.down.right")
+        case .singleDown:    Image(systemName: "arrow.down")
+        case .doubleDown:
+            HStack(spacing: -4) { Image(systemName: "arrow.down"); Image(systemName: "arrow.down") }
+        case .none:          EmptyView()
         }
     }
 }

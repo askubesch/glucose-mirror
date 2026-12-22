@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Compact dark graph for the watch: olive high band, navy in-range, dark-red
-/// low band, cream high line and red low line, light-blue dots, a now line,
-/// and the scale label in the top-left.
+/// Compact Dexcom G6 watch graph: olive high band, dark in-range, dark-red low
+/// band, yellow high line, red low line, white dots, a now line, rounded
+/// corners, and the scale label in the top-left.
 struct WatchTrendGraph: View {
     let readings: [GlucoseReading]
     let hours: Double
@@ -12,15 +12,14 @@ struct WatchTrendGraph: View {
 
     private let yMin: Double = 40
 
-    // Watch palette from the Dexcom G6 watch look.
-    private let olive = Color(red: 0.32, green: 0.32, blue: 0.10)
-    private let navy = Color(red: 0.04, green: 0.09, blue: 0.22)
-    private let lowRed = Color(red: 0.24, green: 0.03, blue: 0.03)
-    private let highLine = Color(red: 0.92, green: 0.92, blue: 0.62)
-    private let lowLine = Color(red: 0.90, green: 0.22, blue: 0.22)
-    private let dots = Color(red: 0.52, green: 0.72, blue: 1.0)
-    private let nowLine = Color(red: 0.35, green: 0.50, blue: 0.85)
-    private let axisText = Color(red: 0.75, green: 0.80, blue: 0.95)
+    private let olive   = Color(red: 0.33, green: 0.33, blue: 0.10)
+    private let inRange = Color(white: 0.12)
+    private let lowRed  = Color(red: 0.22, green: 0.03, blue: 0.03)
+    private let highLine = Color(red: 0.98, green: 0.82, blue: 0.10)
+    private let lowLine  = Color(red: 0.90, green: 0.22, blue: 0.22)
+    private let dots     = Color.white
+    private let nowLine  = Color(white: 0.45)
+    private let axisText = Color(white: 0.70)
 
     var body: some View {
         GeometryReader { geo in
@@ -44,7 +43,7 @@ struct WatchTrendGraph: View {
                     let lowY = y(Double(settings.low))
 
                     ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: highY)), with: .color(olive))
-                    ctx.fill(Path(CGRect(x: 0, y: highY, width: w, height: lowY - highY)), with: .color(navy))
+                    ctx.fill(Path(CGRect(x: 0, y: highY, width: w, height: lowY - highY)), with: .color(inRange))
                     ctx.fill(Path(CGRect(x: 0, y: lowY, width: w, height: h - lowY)), with: .color(lowRed))
 
                     var hl = Path(); hl.move(to: CGPoint(x: 0, y: highY)); hl.addLine(to: CGPoint(x: w, y: highY))
@@ -52,7 +51,6 @@ struct WatchTrendGraph: View {
                     var ll = Path(); ll.move(to: CGPoint(x: 0, y: lowY)); ll.addLine(to: CGPoint(x: w, y: lowY))
                     ctx.stroke(ll, with: .color(lowLine), lineWidth: 1)
 
-                    // Now line near the right edge.
                     var nl = Path(); nl.move(to: CGPoint(x: w - 1, y: 0)); nl.addLine(to: CGPoint(x: w - 1, y: h))
                     ctx.stroke(nl, with: .color(nowLine), lineWidth: 1)
 
@@ -65,20 +63,20 @@ struct WatchTrendGraph: View {
 
                 Text(scaleLabel)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(axisText)
-                    .padding(.leading, 3)
-                    .padding(.top, 1)
+                    .foregroundColor(.white)
+                    .padding(.leading, 4)
+                    .padding(.top, 2)
 
-                // High / low value labels on the right.
-                let highY = (1 - (Double(settings.high) - yMin) / (yMax - yMin))
-                let lowY = (1 - (Double(settings.low) - yMin) / (yMax - yMin))
+                let highFrac = (1 - (Double(settings.high) - yMin) / (yMax - yMin))
+                let lowFrac = (1 - (Double(settings.low) - yMin) / (yMax - yMin))
                 Text("\(settings.high)")
                     .font(.system(size: 10)).foregroundColor(axisText)
-                    .position(x: w - 14, y: CGFloat(highY) * h)
+                    .position(x: w - 14, y: CGFloat(highFrac) * h)
                 Text("\(settings.low)")
                     .font(.system(size: 10)).foregroundColor(axisText)
-                    .position(x: w - 12, y: CGFloat(lowY) * h)
+                    .position(x: w - 12, y: CGFloat(lowFrac) * h)
             }
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
     }
 }
