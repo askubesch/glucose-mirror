@@ -12,13 +12,13 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 14) {
+            VStack(spacing: 12) {
                 topBar
                 teardropBlock
                 rangePicker
                 graph
-                Spacer(minLength: 4)
-                settingsRow
+                Spacer(minLength: 2)
+                bottomRows
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -33,7 +33,22 @@ struct HomeView: View {
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 12) {
+                NavigationLink { ShareView() } label: {
+                    VStack(spacing: 1) {
+                        Image(systemName: "dot.radiowaves.up.forward")
+                            .font(.system(size: 22, weight: .regular))
+                        Text("Share").font(.system(size: 13, weight: .semibold))
+                    }
+                    .foregroundColor(.blue)
+                }
+                NavigationLink { AlertsView() } label: {
+                    Image(systemName: settings.alertsEnabled ? "bell.fill" : "bell.slash.fill")
+                        .font(.system(size: 22))
+                        .foregroundColor(.blue)
+                }
+            }
             Spacer()
             Button {
                 withAnimation { settings.darkMode.toggle() }
@@ -41,11 +56,11 @@ struct HomeView: View {
                 Image(systemName: dark ? "sun.max.fill" : "moon.fill")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundColor(Theme.secondaryText(dark))
-                    .padding(8)
+                    .padding(6)
             }
             .accessibilityLabel(dark ? "Switch to light mode" : "Switch to dark mode")
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     @ViewBuilder
@@ -116,16 +131,21 @@ struct HomeView: View {
             )
     }
 
-    private var settingsRow: some View {
-        NavigationLink {
-            SettingsView()
-        } label: {
-            HStack {
-                Image(systemName: "gearshape.fill")
-                Text("Settings")
+    private var bottomRows: some View {
+        VStack(spacing: 0) {
+            navRow(icon: "book.fill", title: "Events") { EventsView() }
+            navRow(icon: "gearshape.fill", title: "Settings") { SettingsView() }
+        }
+    }
+
+    private func navRow<Destination: View>(icon: String, title: String,
+                                           @ViewBuilder destination: @escaping () -> Destination) -> some View {
+        NavigationLink { destination() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundColor(.blue)
+                Text(title)
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .foregroundColor(Theme.secondaryText(dark))
+                Image(systemName: "chevron.right").foregroundColor(Theme.secondaryText(dark))
             }
             .font(.system(size: 18))
             .foregroundColor(Theme.primaryText(dark))

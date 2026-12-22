@@ -47,6 +47,15 @@ struct TrendGraph: View {
                     ctx.fill(Path(CGRect(x: 0, y: lowY, width: plot.width, height: plot.height - lowY)),
                              with: .color(Theme.lowBand(dark)))
 
+                    // Thin separators between the bands, like the original.
+                    let sep = dark ? Color.white.opacity(0.14) : Color.white
+                    for yy in [highY, lowY] {
+                        var line = Path()
+                        line.move(to: CGPoint(x: 0, y: yy))
+                        line.addLine(to: CGPoint(x: plot.width, y: yy))
+                        ctx.stroke(line, with: .color(sep), lineWidth: 1.5)
+                    }
+
                     // Dots. In dark mode they take the Nightscout green/yellow/red
                     // scale by value; in light mode they stay the plain G6 black.
                     let pts = readings

@@ -27,6 +27,8 @@ final class AppSettings: ObservableObject {
     @Published var graphHeight: Int { didSet { d.set(graphHeight, forKey: "graphHeight") } }
     @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
+    @Published var alertsEnabled: Bool { didSet { d.set(alertsEnabled, forKey: "alertsEnabled") } }
+    @Published var sharingOn: Bool { didSet { d.set(sharingOn, forKey: "sharingOn") } }
 
     init() {
         darkMode = d.object(forKey: "darkMode") as? Bool ?? false
@@ -37,6 +39,8 @@ final class AppSettings: ObservableObject {
         graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
+        alertsEnabled = d.object(forKey: "alertsEnabled") as? Bool ?? false
+        sharingOn = d.object(forKey: "sharingOn") as? Bool ?? false
     }
 
     var sensorType: SensorType {
