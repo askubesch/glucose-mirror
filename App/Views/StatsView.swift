@@ -34,6 +34,15 @@ struct StatsView: View {
         }
         .navigationTitle("Stats")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    withAnimation { settings.darkMode.toggle() }
+                } label: {
+                    Image(systemName: settings.darkMode ? "sun.max.fill" : "moon.fill")
+                }
+            }
+        }
         .onAppear(perform: load)
         .onChange(of: days) { _ in load() }
     }
@@ -58,6 +67,7 @@ struct StatsView: View {
 
     private var glucoseSection: some View {
         Section("Glucose") {
+            Text("Average Glucose").font(.subheadline).foregroundColor(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(Int(mean.rounded()))").font(.system(size: 46, weight: .bold))
                 Text("mg/dL").foregroundColor(.secondary)
