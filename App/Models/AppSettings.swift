@@ -33,6 +33,8 @@ final class AppSettings: ObservableObject {
     @Published var highOn: Bool { didSet { d.set(highOn, forKey: "highOn") } }
     @Published var urgentHighOn: Bool { didSet { d.set(urgentHighOn, forKey: "urgentHighOn") } }
     @Published var sharingOn: Bool { didSet { d.set(sharingOn, forKey: "sharingOn") } }
+    @Published var alertStyle: String { didSet { d.set(alertStyle, forKey: "alertStyle") } }   // "sound" | "vibrate"
+    @Published var alertSound: String { didSet { d.set(alertSound, forKey: "alertSound") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
     @Published var nightscoutToken: String { didSet { d.set(nightscoutToken, forKey: "nightscoutToken") } }
@@ -52,6 +54,8 @@ final class AppSettings: ObservableObject {
         highOn = d.object(forKey: "highOn") as? Bool ?? true
         urgentHighOn = d.object(forKey: "urgentHighOn") as? Bool ?? true
         sharingOn = d.object(forKey: "sharingOn") as? Bool ?? false
+        alertStyle = d.object(forKey: "alertStyle") as? String ?? "sound"
+        alertSound = d.object(forKey: "alertSound") as? String ?? "Classic"
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
