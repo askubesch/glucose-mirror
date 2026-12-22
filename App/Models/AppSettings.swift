@@ -28,6 +28,10 @@ final class AppSettings: ObservableObject {
     @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
     @Published var alertsEnabled: Bool { didSet { d.set(alertsEnabled, forKey: "alertsEnabled") } }
+    @Published var urgentLowOn: Bool { didSet { d.set(urgentLowOn, forKey: "urgentLowOn") } }
+    @Published var lowOn: Bool { didSet { d.set(lowOn, forKey: "lowOn") } }
+    @Published var highOn: Bool { didSet { d.set(highOn, forKey: "highOn") } }
+    @Published var urgentHighOn: Bool { didSet { d.set(urgentHighOn, forKey: "urgentHighOn") } }
     @Published var sharingOn: Bool { didSet { d.set(sharingOn, forKey: "sharingOn") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
@@ -43,6 +47,10 @@ final class AppSettings: ObservableObject {
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
         alertsEnabled = d.object(forKey: "alertsEnabled") as? Bool ?? false
+        urgentLowOn = d.object(forKey: "urgentLowOn") as? Bool ?? true
+        lowOn = d.object(forKey: "lowOn") as? Bool ?? true
+        highOn = d.object(forKey: "highOn") as? Bool ?? true
+        urgentHighOn = d.object(forKey: "urgentHighOn") as? Bool ?? true
         sharingOn = d.object(forKey: "sharingOn") as? Bool ?? false
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""

@@ -7,6 +7,7 @@ import Combine
 final class CGMController: ObservableObject {
     let store: GlucoseStore
     @Published private(set) var sourceName: String = ""
+    @Published private(set) var status: String = ""
 
     private var source: GlucoseSource?
 
@@ -18,8 +19,12 @@ final class CGMController: ObservableObject {
     func configure(from settings: AppSettings) {
         let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if !url.isEmpty {
-            swap(to: NightscoutSource(base: url, token: settings.nightscoutToken))
+            status = "Connecting…"
+            let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
+            ns.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            swap(to: ns)
         } else {
+            status = "Using the test feed"
             swap(to: SimulatedSource())
         }
     }

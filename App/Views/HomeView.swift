@@ -33,11 +33,10 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .center, spacing: 12) {
                 NavigationLink { ShareView() } label: {
                     VStack(spacing: 1) {
-                        Image(systemName: "dot.radiowaves.up.forward")
-                            .font(.system(size: 22, weight: .regular))
+                        ShareGlyph(color: .blue)
                         Text("Share").font(.system(size: 13, weight: .semibold))
                     }
                     .foregroundColor(.blue)
@@ -132,7 +131,7 @@ struct HomeView: View {
 
     private var bottomRows: some View {
         VStack(spacing: 0) {
-            navRow(icon: "book.fill", title: "Events") { EventsView() }
+            navRow(icon: "chart.bar.fill", title: "Stats") { StatsView() }
             navRow(icon: "gearshape.fill", title: "Settings") { SettingsView() }
         }
     }

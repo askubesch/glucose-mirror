@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
@@ -25,12 +26,26 @@ struct SettingsView: View {
                 TextField("Token (optional)", text: $settings.nightscoutToken)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
-                Button("Connect") { controller.configure(from: settings) }
-                LabeledRow(title: "Source", value: controller.sourceName)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    controller.configure(from: settings)
+                } label: {
+                    HStack { Spacer(); Text("Connect").bold(); Spacer() }
+                }
+                .buttonStyle(.borderedProminent)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+
+                if !controller.status.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: statusIcon).foregroundColor(statusColor)
+                        Text(controller.status).foregroundColor(.secondary)
+                    }
+                }
             } header: {
                 Text("Data")
             } footer: {
-                Text("Paste your Nightscout site address to pull your real readings over the internet. Leave it blank to use the test feed. Token is optional, only if your site needs one.")
+                Text("Paste your Nightscout site address to pull your real readings over the internet. Tap Connect. Leave it blank to use the test feed. Token is optional, only if your site needs one.")
             }
 
             Section("CGM") {
@@ -55,6 +70,19 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var statusIcon: String {
+        let s = controller.status.lowercased()
+        if s.contains("connected to") { return "checkmark.circle.fill" }
+        if s.contains("couldn't") || s.contains("no readings") { return "exclamationmark.triangle.fill" }
+        return "arrow.triangle.2.circlepath"
+    }
+    private var statusColor: Color {
+        let s = controller.status.lowercased()
+        if s.contains("connected to") { return .green }
+        if s.contains("couldn't") || s.contains("no readings") { return .orange }
+        return .secondary
     }
 
     private var insertion: String {
@@ -87,7 +115,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "7.0")
+            LabeledRow(title: "Version", value: "10.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)

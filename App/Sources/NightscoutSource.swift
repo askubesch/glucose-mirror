@@ -10,6 +10,7 @@ final class NightscoutSource: GlucoseSource {
     private let token: String
     private weak var store: GlucoseStore?
     private var timer: Timer?
+    var onStatus: ((String) -> Void)?
 
     init(base: String, token: String) {
         // Normalize: strip trailing slash.
@@ -21,6 +22,7 @@ final class NightscoutSource: GlucoseSource {
 
     func start(into store: GlucoseStore) {
         self.store = store
+        onStatus?("Connecting…")
         fetch()
         // Nightscout updates every 5 minutes; poll every 60s to stay current.
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -45,9 +47,13 @@ final class NightscoutSource: GlucoseSource {
         req.timeoutInterval = 20
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-            guard let self = self, let data = data,
+            guard let self = self else { return }
+            guard let data = data,
                   let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-            else { return }
+            else {
+                DispatchQueue.main.async { self.onStatus?("Couldn't reach Nightscout. Check the URL.") }
+                return
+            }
             let readings: [GlucoseReading] = arr.compactMap { e in
                 guard let sgv = e["sgv"] as? Int,
                       let ms = (e["date"] as? Double) ?? (e["date"] as? Int).map(Double.init)
@@ -57,8 +63,42 @@ final class NightscoutSource: GlucoseSource {
                                       date: Date(timeIntervalSince1970: ms / 1000.0),
                                       trend: Self.trend(dir))
             }
-            guard !readings.isEmpty else { return }
-            DispatchQueue.main.async { self.store?.replaceAll(readings) }
+            guard !readings.isEmpty else {
+                DispatchQueue.main.async { self.onStatus?("Connected, but no readings came back.") }
+                return
+            }
+            DispatchQueue.main.async {
+                self.store?.replaceAll(readings)
+                self.onStatus?("Connected to Nightscout")
+            }
+        }.resume()
+    }
+
+    /// One-off fetch of up to `count` recent readings, for the Stats view.
+    static func fetchHistory(base: String, token: String, count: Int,
+                             completion: @escaping ([GlucoseReading]) -> Void) {
+        var b = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        if b.hasSuffix("/") { b.removeLast() }
+        let t = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        var s = "\(b)/api/v1/entries/sgv.json?count=\(count)"
+        if !t.isEmpty { s += "&token=\(t)" }
+        guard let u = URL(string: s) else { completion([]); return }
+        var req = URLRequest(url: u)
+        req.timeoutInterval = 30
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: req) { data, _, _ in
+            guard let data = data,
+                  let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            else { DispatchQueue.main.async { completion([]) }; return }
+            let readings: [GlucoseReading] = arr.compactMap { e in
+                guard let sgv = e["sgv"] as? Int,
+                      let ms = (e["date"] as? Double) ?? (e["date"] as? Int).map(Double.init)
+                else { return nil }
+                return GlucoseReading(value: sgv,
+                                      date: Date(timeIntervalSince1970: ms / 1000.0),
+                                      trend: trend((e["direction"] as? String) ?? "NONE"))
+            }
+            DispatchQueue.main.async { completion(readings) }
         }.resume()
     }
 
