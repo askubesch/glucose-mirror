@@ -78,9 +78,9 @@ struct ArrowGlyph: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
         if double {
-            // two chevrons with a small gap so they don't overlap
-            head(&p, in: CGRect(x: r.minX, y: r.minY, width: r.width * 0.46, height: r.height))
-            head(&p, in: CGRect(x: r.minX + r.width * 0.54, y: r.minY, width: r.width * 0.46, height: r.height))
+            // two stacked chevrons (the look Leila approved)
+            head(&p, in: CGRect(x: r.minX, y: r.minY, width: r.width * 0.52, height: r.height))
+            head(&p, in: CGRect(x: r.minX + r.width * 0.48, y: r.minY, width: r.width * 0.52, height: r.height))
         } else {
             head(&p, in: r)
         }
@@ -92,7 +92,7 @@ struct ArrowGlyph: Shape {
         p.move(to: apex)
         p.addLine(to: CGPoint(x: backX, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: backX, y: r.maxY),
-                       control: CGPoint(x: r.minX + r.width * 0.14, y: r.midY))   // shallow concave back
+                       control: CGPoint(x: r.minX + r.width * 0.30, y: r.midY))   // chevron concave back
         p.closeSubpath()
     }
 }
