@@ -1,0 +1,44 @@
+import SwiftUI
+import Combine
+
+enum SensorType: String, CaseIterable, Identifiable {
+    case g6 = "G6"
+    case g7 = "G7"
+    var id: String { rawValue }
+    var pairingHint: String {
+        switch self {
+        case .g6: return "Enter the transmitter serial number from the back of the transmitter."
+        case .g7: return "Hold the phone near a freshly applied sensor and enter the 4-digit sensor code."
+        }
+    }
+}
+
+/// User-facing settings. Uses @Published backed by UserDefaults so views
+/// refresh when anything changes (@AppStorage does not publish from inside
+/// an ObservableObject).
+final class AppSettings: ObservableObject {
+    private let d = UserDefaults.standard
+
+    @Published var darkMode: Bool { didSet { d.set(darkMode, forKey: "darkMode") } }
+    @Published var high: Int { didSet { d.set(high, forKey: "highThreshold") } }
+    @Published var low: Int { didSet { d.set(low, forKey: "lowThreshold") } }
+    @Published var urgentLow: Int { didSet { d.set(urgentLow, forKey: "urgentLow") } }
+    @Published var graphHeight: Int { didSet { d.set(graphHeight, forKey: "graphHeight") } }
+    @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
+    @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
+
+    init() {
+        darkMode = d.object(forKey: "darkMode") as? Bool ?? false
+        high = d.object(forKey: "highThreshold") as? Int ?? 180
+        low = d.object(forKey: "lowThreshold") as? Int ?? 70
+        urgentLow = d.object(forKey: "urgentLow") as? Int ?? 55
+        graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
+        sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
+        transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
+    }
+
+    var sensorType: SensorType {
+        get { SensorType(rawValue: sensorTypeRaw) ?? .g6 }
+        set { sensorTypeRaw = newValue.rawValue }
+    }
+}

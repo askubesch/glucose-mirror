@@ -1,0 +1,25 @@
+import SwiftUI
+
+@main
+struct GlucoseMirrorApp: App {
+    @StateObject private var store: GlucoseStore
+    @StateObject private var controller: CGMController
+    @StateObject private var settings = AppSettings()
+
+    init() {
+        let s = GlucoseStore()
+        _store = StateObject(wrappedValue: s)
+        _controller = StateObject(wrappedValue: CGMController(store: s))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            HomeView()
+                .environmentObject(store)
+                .environmentObject(controller)
+                .environmentObject(settings)
+                .preferredColorScheme(settings.darkMode ? .dark : .light)
+                .onAppear { controller.useSimulator() }
+        }
+    }
+}
