@@ -41,10 +41,10 @@ struct WatchRootView: View {
                             .font(.system(size: 13))
                             .foregroundColor(label)
                     } else {
-                        Text("--")
+                        Text("---")
                             .font(.system(size: 46, weight: .bold))
-                            .foregroundColor(.white)
-                        Text("mg/dL")
+                            .foregroundColor(label)
+                        Text("No data yet")
                             .font(.system(size: 13))
                             .foregroundColor(label)
                     }
