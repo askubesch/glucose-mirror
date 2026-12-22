@@ -20,6 +20,9 @@ struct GlucoseMirrorApp: App {
                 .environmentObject(settings)
                 .preferredColorScheme(settings.darkMode ? .dark : .light)
                 .onAppear { controller.configure(from: settings) }
+                .onChange(of: settings.transmitterID) { _ in controller.configure(from: settings) }
+                .onChange(of: settings.sensorTypeRaw) { _ in controller.configure(from: settings) }
+                .onChange(of: settings.nightscoutURL) { _ in controller.configure(from: settings) }
         }
     }
 }

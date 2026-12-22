@@ -2,12 +2,13 @@ import Foundation
 import Combine
 
 /// Owns whichever GlucoseSource is active and feeds the shared store.
-/// Uses Nightscout when a URL is set, otherwise the simulator. The real
-/// G6 / G7 sources plug in here later without touching any view.
+/// Prefers a direct Bluetooth connection to the transmitter. Nightscout is an
+/// optional backup used only when no transmitter serial is set.
 final class CGMController: ObservableObject {
     let store: GlucoseStore
     @Published private(set) var sourceName: String = ""
     @Published private(set) var status: String = ""
+    @Published private(set) var log: [String] = []
 
     private var source: GlucoseSource?
 
@@ -17,19 +18,32 @@ final class CGMController: ObservableObject {
 
     /// Pick the source from current settings.
     func configure(from settings: AppSettings) {
+        let serial = settings.transmitterID.trimmingCharacters(in: .whitespacesAndNewlines)
         let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !url.isEmpty {
+
+        if settings.sensorType == .g6 && !serial.isEmpty {
+            status = "Starting Bluetooth…"
+            log = []
+            let g6 = DexcomG6Source(transmitterID: serial)
+            g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            g6.onLog = { [weak self] line in
+                DispatchQueue.main.async {
+                    self?.log.append(line)
+                    if let n = self?.log.count, n > 60 { self?.log.removeFirst(n - 60) }
+                }
+            }
+            swap(to: g6)
+        } else if !url.isEmpty {
             status = "Connecting…"
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
             ns.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: ns)
         } else {
-            // No fake data: stay empty until a Nightscout URL is added.
             source?.stop()
             source = nil
             sourceName = ""
             store.replaceAll([])
-            status = "Add your Nightscout URL in Settings to see your data"
+            status = "Add your Dexcom serial in Settings to connect"
         }
     }
 

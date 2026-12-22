@@ -45,7 +45,7 @@ struct SettingsView: View {
             } header: {
                 Text("Data")
             } footer: {
-                Text("Paste your Nightscout site address to pull your real readings over the internet. Tap Connect. Leave it blank to use the test feed. Token is optional, only if your site needs one.")
+                Text("For a direct Bluetooth connection with no internet, enter your Dexcom G6 serial under Pair New Sensor below. Nightscout here is an optional backup, used only when no serial is set. Token is optional, only if your site needs one.")
             }
 
             Section("CGM") {
@@ -57,7 +57,7 @@ struct SettingsView: View {
                 }
                 NavigationLink { TransmitterView() } label: {
                     LabeledRow(title: "Transmitter",
-                               value: settings.transmitterID.isEmpty ? "Simulator" : settings.transmitterID)
+                               value: settings.transmitterID.isEmpty ? "Not set" : settings.transmitterID)
                 }
                 LabeledRow(title: "Insertion Time", value: insertion)
                 LabeledRow(title: "Sensor Expires", value: expiry)
@@ -115,7 +115,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "22.0")
+            LabeledRow(title: "Version", value: "23.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)
