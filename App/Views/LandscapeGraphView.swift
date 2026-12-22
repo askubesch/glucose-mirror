@@ -22,7 +22,7 @@ struct LandscapeGraphView: View {
                 Theme.background(dark).ignoresSafeArea()
                 content
                     .frame(width: h, height: w)   // authored landscape, then rotated
-                    .rotationEffect(.degrees(90))
+                    .rotationEffect(.degrees(-90))
                     .position(x: w / 2, y: h / 2)
             }
             .offset(y: drag)

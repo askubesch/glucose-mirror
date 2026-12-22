@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// These thresholds draw the graph bands and, in dark mode, set the
-/// green / yellow / red dot and number colors. No audible alarms are used.
+/// green / yellow / red dot and number colors. Values are typed in.
 struct AlertsView: View {
     @EnvironmentObject var settings: AppSettings
 
@@ -12,21 +12,25 @@ struct AlertsView: View {
             }
 
             Section(footer: Text("Low and High set the in-range band, shown green in dark mode. Below Urgent Low or above Urgent High shows red; anything between the band and those cutoffs shows yellow.")) {
-                Stepper(value: $settings.urgentLow, in: 40...80, step: 1) {
-                    LabeledRow(title: "Urgent Low", value: "\(settings.urgentLow) mg/dL")
-                }
-                Stepper(value: $settings.low, in: 60...110, step: 1) {
-                    LabeledRow(title: "Low", value: "\(settings.low) mg/dL")
-                }
-                Stepper(value: $settings.high, in: 120...300, step: 5) {
-                    LabeledRow(title: "High", value: "\(settings.high) mg/dL")
-                }
-                Stepper(value: $settings.urgentHigh, in: 180...400, step: 5) {
-                    LabeledRow(title: "Urgent High", value: "\(settings.urgentHigh) mg/dL")
-                }
+                field("Urgent Low", value: $settings.urgentLow)
+                field("Low", value: $settings.low)
+                field("High", value: $settings.high)
+                field("Urgent High", value: $settings.urgentHigh)
             }
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func field(_ title: String, value: Binding<Int>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            TextField("", value: value, format: .number)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 70)
+            Text("mg/dL").foregroundColor(.secondary)
+        }
     }
 }
