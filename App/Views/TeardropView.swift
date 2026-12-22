@@ -32,10 +32,11 @@ struct TeardropView: View {
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
-            // Real trend arrow asset in the tail, rotated with the tail.
+            // Trend arrow drawn in code (90-degree point, concave back) so it
+            // always renders. Seated in the tail, rotated with the tail.
             if trend != .none {
-                Image(trend.isDouble ? "DoubleArrow" : "SingleArrow")
-                    .resizable()
+                ArrowGlyph(double: trend.isDouble)
+                    .fill(Color.white)
                     .frame(width: arrowAlong, height: arrowAlong * arrowAspect)
                     .rotationEffect(.degrees(trend.pointerAngle))
                     .offset(x: arrowCenter * CGFloat(cos(angle)),
@@ -60,6 +61,31 @@ struct TeardropView: View {
             }
         }
         .frame(width: size, height: size)
+    }
+}
+
+/// The white trend arrow, pointing right in its own frame. 90-degree point and
+/// a concave back that hugs the circle. Double draws two stacked chevrons.
+struct ArrowGlyph: Shape {
+    var double: Bool
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        if double {
+            head(&p, in: CGRect(x: r.minX, y: r.minY, width: r.width * 0.52, height: r.height))
+            head(&p, in: CGRect(x: r.minX + r.width * 0.48, y: r.minY, width: r.width * 0.52, height: r.height))
+        } else {
+            head(&p, in: r)
+        }
+        return p
+    }
+    private func head(_ p: inout Path, in r: CGRect) {
+        let apex = CGPoint(x: r.maxX, y: r.midY)
+        let backX = r.minX
+        p.move(to: apex)
+        p.addLine(to: CGPoint(x: backX, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: backX, y: r.maxY),
+                       control: CGPoint(x: r.minX + r.width * 0.30, y: r.midY))   // concave back
+        p.closeSubpath()
     }
 }
 

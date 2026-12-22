@@ -33,8 +33,17 @@ final class AppSettings: ObservableObject {
     @Published var highOn: Bool { didSet { d.set(highOn, forKey: "highOn") } }
     @Published var urgentHighOn: Bool { didSet { d.set(urgentHighOn, forKey: "urgentHighOn") } }
     @Published var sharingOn: Bool { didSet { d.set(sharingOn, forKey: "sharingOn") } }
-    @Published var alertStyle: String { didSet { d.set(alertStyle, forKey: "alertStyle") } }   // "sound" | "vibrate"
-    @Published var alertSound: String { didSet { d.set(alertSound, forKey: "alertSound") } }
+    @Published var alertStyle: String { didSet { d.set(alertStyle, forKey: "alertStyle") } }   // legacy, unused
+    @Published var alertSound: String { didSet { d.set(alertSound, forKey: "alertSound") } }   // legacy, unused
+    // Per-alarm style ("sound" | "vibrate") and sound ("High Alert" | "Low Alert").
+    @Published var urgentLowStyle: String { didSet { d.set(urgentLowStyle, forKey: "urgentLowStyle") } }
+    @Published var urgentLowSound: String { didSet { d.set(urgentLowSound, forKey: "urgentLowSound") } }
+    @Published var lowStyle: String { didSet { d.set(lowStyle, forKey: "lowStyle") } }
+    @Published var lowSound: String { didSet { d.set(lowSound, forKey: "lowSound") } }
+    @Published var highStyle: String { didSet { d.set(highStyle, forKey: "highStyle") } }
+    @Published var highSound: String { didSet { d.set(highSound, forKey: "highSound") } }
+    @Published var urgentHighStyle: String { didSet { d.set(urgentHighStyle, forKey: "urgentHighStyle") } }
+    @Published var urgentHighSound: String { didSet { d.set(urgentHighSound, forKey: "urgentHighSound") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
     @Published var nightscoutToken: String { didSet { d.set(nightscoutToken, forKey: "nightscoutToken") } }
@@ -56,6 +65,14 @@ final class AppSettings: ObservableObject {
         sharingOn = d.object(forKey: "sharingOn") as? Bool ?? false
         alertStyle = d.object(forKey: "alertStyle") as? String ?? "sound"
         alertSound = d.object(forKey: "alertSound") as? String ?? "High Alert"
+        urgentLowStyle = d.object(forKey: "urgentLowStyle") as? String ?? "sound"
+        urgentLowSound = d.object(forKey: "urgentLowSound") as? String ?? "Low Alert"
+        lowStyle = d.object(forKey: "lowStyle") as? String ?? "sound"
+        lowSound = d.object(forKey: "lowSound") as? String ?? "Low Alert"
+        highStyle = d.object(forKey: "highStyle") as? String ?? "sound"
+        highSound = d.object(forKey: "highSound") as? String ?? "High Alert"
+        urgentHighStyle = d.object(forKey: "urgentHighStyle") as? String ?? "sound"
+        urgentHighSound = d.object(forKey: "urgentHighSound") as? String ?? "High Alert"
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""

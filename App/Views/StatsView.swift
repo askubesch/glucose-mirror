@@ -103,14 +103,14 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(Int(pct(.inRange).rounded()))%")
-                        .font(.system(size: 42, weight: .heavy)).foregroundColor(cInRange)
-                    Text("In Range").font(.system(size: 16, weight: .semibold)).foregroundColor(.secondary)
+                        .font(.system(size: 42, weight: .heavy)).foregroundColor(.primary)
+                    Text("In Range").font(.system(size: 16, weight: .semibold)).foregroundColor(.primary)
                     Spacer()
                     if let d = inRangeDelta {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(d >= 0 ? "▲ \(Int(d.rounded()))%" : "▼ \(Int(abs(d).rounded()))%")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(d >= 0 ? cInRange : cVeryLow)
+                                .foregroundColor(.primary)
                             Text("vs prior \(days == 1 ? "24h" : "\(days)d")")
                                 .font(.system(size: 11)).foregroundColor(.secondary)
                         }
@@ -167,7 +167,7 @@ struct StatsView: View {
             Spacer()
         }
         .font(.system(size: bold ? 20 : 15, weight: bold ? .bold : .regular))
-        .foregroundColor(c)
+        .foregroundColor(.primary)
     }
 
     private func statBlock(_ title: String, _ value: String, _ unit: String) -> some View {
