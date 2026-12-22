@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The Dexcom G6 teardrop: a solid gray dial with a moderate border, a thin
-/// white line, a large inner disc with the number, and a SOLID white arrow
-/// sitting in the gray tail (gray wraps around the white), pointing to the
-/// trend.
+/// The Dexcom G6 teardrop: a gray dial with a thin white line, a large inner
+/// disc with the number, and a clean gray tail holding a crisp white triangle
+/// pointing to the trend.
 struct TeardropView: View {
     let value: Int
     let trend: TrendDirection
@@ -24,9 +23,9 @@ struct TeardropView: View {
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
-            // Solid white arrow nested in the tail, gray border left around it.
-            SolidArrow()
-                .fill(Color.white)
+            // Crisp white triangle in the tail, rotated with it.
+            ArrowTriangle()
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 4.5, lineJoin: .round))
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
@@ -51,23 +50,23 @@ struct TeardropView: View {
     }
 }
 
-/// Dial plus a gray tail that wraps around the white arrow.
+/// Dial plus a clean round-tipped gray tail.
 struct TeardropShape: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let s = min(rect.width, rect.height)
         let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = s / 2 * 0.77
+        let r = s / 2 * 0.76
 
         p.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
 
         let tip = CGPoint(x: c.x + s / 2 * 0.99, y: c.y)
-        let baseHalf = r * 0.60
+        let baseHalf = r * 0.54
         let baseX = c.x + r * 0.45
         let topBase = CGPoint(x: baseX, y: c.y - baseHalf)
         let botBase = CGPoint(x: baseX, y: c.y + baseHalf)
-        let topNear = CGPoint(x: topBase.x + (tip.x - topBase.x) * 0.80, y: topBase.y + (tip.y - topBase.y) * 0.80)
-        let botNear = CGPoint(x: botBase.x + (tip.x - botBase.x) * 0.80, y: botBase.y + (tip.y - botBase.y) * 0.80)
+        let topNear = CGPoint(x: topBase.x + (tip.x - topBase.x) * 0.82, y: topBase.y + (tip.y - topBase.y) * 0.82)
+        let botNear = CGPoint(x: botBase.x + (tip.x - botBase.x) * 0.82, y: botBase.y + (tip.y - botBase.y) * 0.82)
         var tri = Path()
         tri.move(to: topBase)
         tri.addLine(to: topNear)
@@ -79,18 +78,19 @@ struct TeardropShape: Shape {
     }
 }
 
-/// A solid arrowhead whose back is a concave arc concentric with the dial, so
-/// it fits around the border, with its tip pointing right.
-struct SolidArrow: Shape {
+/// A closed right-pointing triangle that sits in the tail, outside the disc.
+struct ArrowTriangle: Shape {
     func path(in rect: CGRect) -> Path {
         let s = min(rect.width, rect.height)
         let c = CGPoint(x: rect.midX, y: rect.midY)
-        let r = s / 2 * 0.77
-        let tip = CGPoint(x: c.x + s / 2 * 0.86, y: c.y)
+        let r = s / 2 * 0.76
+        let backX = c.x + r * 0.95
+        let tipX = c.x + s / 2 * 0.92
+        let half = r * 0.26
         var p = Path()
-        p.addArc(center: c, radius: r * 0.92,
-                 startAngle: .degrees(-26), endAngle: .degrees(26), clockwise: false)
-        p.addLine(to: tip)
+        p.move(to: CGPoint(x: backX, y: c.y - half))
+        p.addLine(to: CGPoint(x: tipX, y: c.y))
+        p.addLine(to: CGPoint(x: backX, y: c.y + half))
         p.closeSubpath()
         return p
     }
