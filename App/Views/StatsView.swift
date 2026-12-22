@@ -7,6 +7,9 @@ struct StatsView: View {
     @State private var days: Int = 1
     @State private var readings: [GlucoseReading] = []
     @State private var loading = false
+    @State private var editingTarget = false
+    @State private var editLow: Int = 70
+    @State private var editHigh: Int = 150
 
     private let periods: [Int] = [1, 2, 3, 4, 5, 6, 7, 14, 30]
 
@@ -57,6 +60,7 @@ struct StatsView: View {
                 }
             }
         }
+        .sheet(isPresented: $editingTarget) { targetRangeEditor }
         .onAppear(perform: load)
         .onChange(of: days) { _ in load() }
     }
@@ -130,12 +134,52 @@ struct StatsView: View {
                 }
 
                 Rectangle().fill(headerLine).frame(height: 1)
-                HStack {
-                    Text("Target Range")
-                        .font(.system(size: 14, weight: .medium)).foregroundColor(.secondary)
-                    Spacer()
-                    Text("\(settings.low)–\(settings.high) mg/dL")
-                        .font(.system(size: 15, weight: .semibold))
+                Button {
+                    editLow = settings.low
+                    editHigh = settings.high
+                    editingTarget = true
+                } label: {
+                    HStack {
+                        Text("Target Range")
+                            .font(.system(size: 14, weight: .medium)).foregroundColor(.secondary)
+                        Spacer()
+                        Text("\(settings.low)–\(settings.high) mg/dL")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    // Tapping Target Range edits the Low and High numbers, which are the same
+    // Low and High alarm thresholds. Very Low and Very High are left untouched.
+    private var targetRangeEditor: some View {
+        NavigationView {
+            Form {
+                Section(header: Text("Target Range"),
+                        footer: Text("These are your Low and High alarm levels. Very Low and Very High don't change.")) {
+                    Stepper("Low   \(editLow) mg/dL", value: $editLow,
+                            in: (settings.urgentLow + 1)...(editHigh - 1))
+                    Stepper("High   \(editHigh) mg/dL", value: $editHigh,
+                            in: (editLow + 1)...(settings.urgentHigh - 1))
+                }
+            }
+            .navigationTitle("Target Range")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { editingTarget = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        settings.low = editLow
+                        settings.high = editHigh
+                        editingTarget = false
+                    }
                 }
             }
         }

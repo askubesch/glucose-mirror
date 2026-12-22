@@ -54,7 +54,7 @@ final class NightscoutSource: GlucoseSource {
                 DispatchQueue.main.async { self.onStatus?("Couldn't reach Nightscout. Check the URL.") }
                 return
             }
-            let readings: [GlucoseReading] = arr.compactMap { e in
+            var readings: [GlucoseReading] = arr.compactMap { e in
                 guard let sgv = e["sgv"] as? Int,
                       let ms = (e["date"] as? Double) ?? (e["date"] as? Int).map(Double.init)
                 else { return nil }
@@ -62,6 +62,14 @@ final class NightscoutSource: GlucoseSource {
                 return GlucoseReading(value: sgv,
                                       date: Date(timeIntervalSince1970: ms / 1000.0),
                                       trend: Self.trend(dir))
+            }
+            readings.sort { $0.date > $1.date }   // newest first
+            // If Nightscout didn't send a usable direction, derive the latest
+            // arrow from the slope of the last two readings, Dexcom-style.
+            if readings.count >= 2, readings[0].trend == .none {
+                let t = Self.computedTrend(latest: readings[0], previous: readings[1])
+                readings[0] = GlucoseReading(value: readings[0].value,
+                                             date: readings[0].date, trend: t)
             }
             guard !readings.isEmpty else {
                 DispatchQueue.main.async { self.onStatus?("Connected, but no readings came back.") }
@@ -112,6 +120,23 @@ final class NightscoutSource: GlucoseSource {
         case "SingleDown": return .singleDown
         case "DoubleDown": return .doubleDown
         default: return .none
+        }
+    }
+
+    /// Dexcom-style arrow from the rate of change (mg/dL per minute) between the
+    /// two most recent readings. Used when Nightscout sends no direction.
+    static func computedTrend(latest: GlucoseReading, previous: GlucoseReading) -> TrendDirection {
+        let mins = latest.date.timeIntervalSince(previous.date) / 60.0
+        guard mins > 0.5 else { return .flat }
+        let rate = Double(latest.value - previous.value) / mins
+        switch rate {
+        case 3...:        return .doubleUp
+        case 2..<3:       return .singleUp
+        case 1..<2:       return .fortyFiveUp
+        case -1...1:      return .flat
+        case -2 ..< -1:   return .fortyFiveDown
+        case -3 ..< -2:   return .singleDown
+        default:          return .doubleDown
         }
     }
 }
