@@ -32,6 +32,12 @@ struct AlertsView: View {
                     Picker("Sound", selection: $settings.alertSound) {
                         ForEach(sounds, id: \.self) { Text($0).tag($0) }
                     }
+                    .onChange(of: settings.alertSound) { SoundPlayer.play($0) }
+                    Button {
+                        SoundPlayer.play(settings.alertSound)
+                    } label: {
+                        Label("Play \(settings.alertSound)", systemImage: "play.circle")
+                    }
                 }
             }
             .disabled(!masterOn)

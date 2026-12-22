@@ -10,11 +10,12 @@ struct StatsView: View {
 
     private let periods: [Int] = [1, 2, 3, 4, 5, 6, 7, 14, 30]
 
-    private let cVeryHigh = Color(red: 0.95, green: 0.60, blue: 0.12)
-    private let cHigh = Color(red: 0.95, green: 0.80, blue: 0.20)
+    // In range green; slightly high / low yellow; very high / very low red.
+    private let cVeryHigh = Color(red: 0.84, green: 0.15, blue: 0.15)
+    private let cHigh = Color(red: 0.97, green: 0.80, blue: 0.18)
     private let cInRange = Color(red: 0.30, green: 0.75, blue: 0.30)
-    private let cLow = Color(red: 0.90, green: 0.32, blue: 0.32)
-    private let cVeryLow = Color(red: 0.80, green: 0.12, blue: 0.12)
+    private let cLow = Color(red: 0.97, green: 0.80, blue: 0.18)
+    private let cVeryLow = Color(red: 0.84, green: 0.15, blue: 0.15)
 
     private var dark: Bool { settings.darkMode }
     private var cardBG: Color { Color(white: dark ? 0.12 : 0.955) }
@@ -109,7 +110,7 @@ struct StatsView: View {
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(d >= 0 ? "▲ \(Int(d.rounded()))%" : "▼ \(Int(abs(d).rounded()))%")
                                 .font(.system(size: 15, weight: .bold))
-                                .foregroundColor(d >= 0 ? cInRange : cLow)
+                                .foregroundColor(d >= 0 ? cInRange : cVeryLow)
                             Text("vs prior \(days == 1 ? "24h" : "\(days)d")")
                                 .font(.system(size: 11)).foregroundColor(.secondary)
                         }
@@ -140,7 +141,7 @@ struct StatsView: View {
         }
     }
 
-    // bar with black dividers between the colored segments
+    // Stacked bar; thin gaps the color of the card separate the segments.
     private var tirBar: some View {
         let segs: [(Double, Color)] = [
             (pct(.veryHigh), cVeryHigh), (pct(.high), cHigh), (pct(.inRange), cInRange),
@@ -149,14 +150,14 @@ struct StatsView: View {
         let h: CGFloat = 158
         return VStack(spacing: 0) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, s in
-                Rectangle().fill(s.1).frame(height: max(3, CGFloat(s.0 / 100) * h))
+                Rectangle().fill(s.1).frame(height: max(4, CGFloat(s.0 / 100) * h))
                 if i < segs.count - 1 {
-                    Rectangle().fill(Color.black).frame(height: 2)
+                    Rectangle().fill(cardBG).frame(height: 3)   // gap, not black
                 }
             }
         }
-        .frame(width: 26, height: h)
-        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .frame(width: 44, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 7))
     }
 
     private func tirRow(_ label: String, _ p: Double, _ c: Color, bold: Bool) -> some View {

@@ -24,8 +24,12 @@ final class CGMController: ObservableObject {
             ns.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: ns)
         } else {
-            status = "Using the test feed"
-            swap(to: SimulatedSource())
+            // No fake data: stay empty until a Nightscout URL is added.
+            source?.stop()
+            source = nil
+            sourceName = ""
+            store.replaceAll([])
+            status = "Add your Nightscout URL in Settings to see your data"
         }
     }
 
