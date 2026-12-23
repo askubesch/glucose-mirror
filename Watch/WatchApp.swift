@@ -12,6 +12,13 @@ struct GlucoseMirrorWatchApp: App {
                 .environmentObject(store)
                 .environmentObject(settings)
                 .onAppear {
+                    WatchLink.shared.onThresholds = { [settings] low, high, ul, uh in
+                        settings.low = low; settings.high = high
+                        settings.urgentLow = ul; settings.urgentHigh = uh
+                        GlucoseShare.save(readings: store.readings,
+                                          low: low, high: high, urgentLow: ul, urgentHigh: uh)
+                        WidgetCenter.shared.reloadAllTimelines()
+                    }
                     WatchLink.shared.onReadings = { [store, settings] readings in
                         store.replaceAll(readings)
                         GlucoseShare.save(readings: readings,

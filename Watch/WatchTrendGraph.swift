@@ -26,6 +26,8 @@ struct WatchTrendGraph: View {
             let w = geo.size.width
             let h = geo.size.height
             let yMax = Double(settings.graphHeight)
+            // Now line sits inset from the right, leaving a future gap like the real app.
+            let plotW = w * 0.86
 
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, size in
@@ -36,7 +38,7 @@ struct WatchTrendGraph: View {
                     func x(_ d: Date) -> CGFloat {
                         let span = hours * 3600
                         let start = now.addingTimeInterval(-span)
-                        return CGFloat(min(1, max(0, d.timeIntervalSince(start) / span))) * w
+                        return CGFloat(min(1, max(0, d.timeIntervalSince(start) / span))) * plotW
                     }
 
                     let highY = y(Double(settings.high))
@@ -51,7 +53,7 @@ struct WatchTrendGraph: View {
                     var ll = Path(); ll.move(to: CGPoint(x: 0, y: lowY)); ll.addLine(to: CGPoint(x: w, y: lowY))
                     ctx.stroke(ll, with: .color(lowLine), lineWidth: 1)
 
-                    var nl = Path(); nl.move(to: CGPoint(x: w - 1, y: 0)); nl.addLine(to: CGPoint(x: w - 1, y: h))
+                    var nl = Path(); nl.move(to: CGPoint(x: plotW, y: 0)); nl.addLine(to: CGPoint(x: plotW, y: h))
                     ctx.stroke(nl, with: .color(nowLine), lineWidth: 1)
 
                     // Shrink dots on wider windows so they stop merging.
@@ -63,19 +65,21 @@ struct WatchTrendGraph: View {
                 }
 
                 Text(scaleLabel)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundColor(Color(white: 0.92))
                     .padding(.leading, 4)
                     .padding(.top, 2)
 
+                // Labels sit in the future gap, lifted just above their lines so the
+                // line doesn't cut through the digits.
                 let highFrac = (1 - (Double(settings.high) - yMin) / (yMax - yMin))
                 let lowFrac = (1 - (Double(settings.low) - yMin) / (yMax - yMin))
                 Text("\(settings.high)")
                     .font(.system(size: 10)).foregroundColor(axisText)
-                    .position(x: w - 14, y: CGFloat(highFrac) * h)
+                    .position(x: w - 13, y: CGFloat(highFrac) * h - 8)
                 Text("\(settings.low)")
                     .font(.system(size: 10)).foregroundColor(axisText)
-                    .position(x: w - 12, y: CGFloat(lowFrac) * h)
+                    .position(x: w - 11, y: CGFloat(lowFrac) * h - 8)
             }
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }

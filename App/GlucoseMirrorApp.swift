@@ -22,8 +22,14 @@ struct GlucoseMirrorApp: App {
                 .onAppear {
                     controller.configure(from: settings)
                     WatchLink.shared.activate()
+                    WatchLink.shared.setThresholds(low: settings.low, high: settings.high,
+                                                   urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
                 }
                 .onChange(of: store.readings) { _ in WatchLink.shared.send(store.readings) }
+                .onChange(of: settings.low) { _ in pushThresholds() }
+                .onChange(of: settings.high) { _ in pushThresholds() }
+                .onChange(of: settings.urgentLow) { _ in pushThresholds() }
+                .onChange(of: settings.urgentHigh) { _ in pushThresholds() }
                 .onChange(of: settings.transmitterID) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.sensorTypeRaw) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.nightscoutURL) { _ in controller.configure(from: settings) }
@@ -31,5 +37,10 @@ struct GlucoseMirrorApp: App {
                 .onChange(of: settings.sharePassword) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.shareUploadOn) { _ in controller.configure(from: settings) }
         }
+    }
+
+    private func pushThresholds() {
+        WatchLink.shared.setThresholds(low: settings.low, high: settings.high,
+                                       urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
     }
 }

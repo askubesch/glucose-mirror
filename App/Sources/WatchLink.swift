@@ -10,8 +10,11 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     /// Set on the watch to receive incoming readings.
     var onReadings: (([GlucoseReading]) -> Void)?
+    /// Set on the watch to receive the phone's current thresholds (low, high, urgentLow, urgentHigh).
+    var onThresholds: ((Int, Int, Int, Int) -> Void)?
 
     private var latest: [[String: Any]] = []
+    private var thr: [String: Int] = [:]
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -22,6 +25,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Phone: remember and push the latest readings to the watch.
     func send(_ readings: [GlucoseReading]) {
         latest = readings.suffix(288).map { encode($0) }
+        pushContext()
+    }
+
+    /// Phone: remember and push the current alarm thresholds to the watch.
+    func setThresholds(low: Int, high: Int, urgentLow: Int, urgentHigh: Int) {
+        thr = ["low": low, "high": high, "ul": urgentLow, "uh": urgentHigh]
         pushContext()
     }
 
@@ -38,11 +47,20 @@ final class WatchLink: NSObject, WCSessionDelegate {
     }
 
     private func pushContext() {
-        guard WCSession.default.activationState == .activated, !latest.isEmpty else { return }
-        try? WCSession.default.updateApplicationContext(["readings": latest])
+        guard WCSession.default.activationState == .activated else { return }
+        var ctx: [String: Any] = [:]
+        if !latest.isEmpty { ctx["readings"] = latest }
+        if !thr.isEmpty { ctx["thr"] = thr }
+        guard !ctx.isEmpty else { return }
+        try? WCSession.default.updateApplicationContext(ctx)
     }
 
     private func decode(_ ctx: [String: Any]) {
+        // Apply thresholds first so a readings save on the watch uses fresh values.
+        if let t = ctx["thr"] as? [String: Int],
+           let low = t["low"], let high = t["high"], let ul = t["ul"], let uh = t["uh"] {
+            DispatchQueue.main.async { self.onThresholds?(low, high, ul, uh) }
+        }
         guard let arr = ctx["readings"] as? [[String: Any]] else { return }
         let readings: [GlucoseReading] = arr.compactMap { e in
             guard let v = e["v"] as? Int, let d = e["d"] as? Double, let t = e["t"] as? String
@@ -61,7 +79,9 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Phone: answer the watch's request with the current readings.
     func session(_ session: WCSession, didReceiveMessage message: [String: Any],
                  replyHandler: @escaping ([String: Any]) -> Void) {
-        replyHandler(["readings": latest])
+        var reply: [String: Any] = ["readings": latest]
+        if !thr.isEmpty { reply["thr"] = thr }
+        replyHandler(reply)
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
