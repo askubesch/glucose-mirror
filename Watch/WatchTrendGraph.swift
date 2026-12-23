@@ -12,7 +12,7 @@ struct WatchTrendGraph: View {
 
     private let yMin: Double = 40
 
-    private let olive   = Color(red: 0.33, green: 0.33, blue: 0.10)
+    private let olive   = Color(red: 0.30, green: 0.26, blue: 0.06)
     private let inRange = Color(white: 0.12)
     private let lowRed  = Color(red: 0.22, green: 0.03, blue: 0.03)
     private let highLine = Color(red: 0.98, green: 0.82, blue: 0.10)

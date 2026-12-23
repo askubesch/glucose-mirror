@@ -2,13 +2,17 @@ import Foundation
 import WatchConnectivity
 
 /// Sends the phone's readings to the watch (and receives them on the watch) so
-/// the watch mirrors the live data. Uses application context, which always
-/// carries the latest state and reaches the watch even after it wakes.
+/// the watch mirrors the live data. Uses application context, which carries the
+/// latest state and reaches the watch even after it wakes. The phone re-pushes
+/// whenever the session activates or the watch becomes reachable, so a reading
+/// that arrived before the watch was ready still gets delivered.
 final class WatchLink: NSObject, WCSessionDelegate {
     static let shared = WatchLink()
 
     /// Set on the watch to receive incoming readings.
     var onReadings: (([GlucoseReading]) -> Void)?
+
+    private var latest: [[String: Any]] = []
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -16,13 +20,17 @@ final class WatchLink: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    /// Phone: push the latest readings to the watch.
+    /// Phone: remember and push the latest readings to the watch.
     func send(_ readings: [GlucoseReading]) {
-        guard WCSession.default.activationState == .activated else { return }
-        let arr = readings.suffix(288).map { r -> [String: Any] in
+        latest = readings.suffix(288).map { r -> [String: Any] in
             ["v": r.value, "d": r.date.timeIntervalSince1970, "t": r.trend.rawValue]
         }
-        try? WCSession.default.updateApplicationContext(["readings": arr])
+        pushContext()
+    }
+
+    private func pushContext() {
+        guard WCSession.default.activationState == .activated, !latest.isEmpty else { return }
+        try? WCSession.default.updateApplicationContext(["readings": latest])
     }
 
     private func decode(_ ctx: [String: Any]) {
@@ -43,11 +51,14 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
                  error: Error?) {
-        // On the watch, pick up whatever context is already waiting.
-        decode(session.receivedApplicationContext)
+        pushContext()                                   // phone: resend stored readings
+        decode(session.receivedApplicationContext)      // watch: pick up what's waiting
     }
 
+    func sessionReachabilityDidChange(_ session: WCSession) { pushContext() }
+
     #if os(iOS)
+    func sessionWatchStateDidChange(_ session: WCSession) { pushContext() }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
     #endif

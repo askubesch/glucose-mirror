@@ -25,8 +25,9 @@ struct WatchRootView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 1) {
                     Text("Dexcom \(settings.displaySensor.rawValue)")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundColor(label)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
 
                     if let r = store.latest {
                         HStack(alignment: .center, spacing: 6) {
