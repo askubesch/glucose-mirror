@@ -17,7 +17,7 @@ struct PairView: View {
             }
 
             Section(footer: Text(selected.pairingHint)) {
-                TextField(selected == .g6 ? "Transmitter SN" : "Sensor code", text: $code)
+                TextField(fieldLabel, text: $code)
                     .textInputAutocapitalization(.characters)
                     .disableAutocorrection(true)
             }
@@ -33,5 +33,13 @@ struct PairView: View {
         .navigationTitle("Pair New")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { selected = settings.sensorType }
+    }
+
+    private var fieldLabel: String {
+        switch selected {
+        case .g4: return "Receiver serial"
+        case .g6: return "Transmitter SN"
+        case .g7: return "Sensor code"
+        }
     }
 }

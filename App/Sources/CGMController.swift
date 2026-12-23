@@ -35,6 +35,13 @@ final class CGMController: ObservableObject {
             g7.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g7.onLog = appendLog
             swap(to: g7)
+        } else if settings.sensorType == .g4 && !serial.isEmpty {
+            status = "Starting Bluetooth…"
+            log = []
+            let g4 = DexcomG4ShareSource(receiverSerial: serial)
+            g4.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            g4.onLog = appendLog
+            swap(to: g4)
         } else if !url.isEmpty {
             status = "Connecting…"
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
