@@ -55,6 +55,7 @@ final class AppSettings: ObservableObject {
     @Published var sharePassword: String { didSet { d.set(sharePassword, forKey: "sharePassword") } }
     @Published var shareOutsideUS: Bool { didSet { d.set(shareOutsideUS, forKey: "shareOutsideUS") } }
     @Published var shareUploadOn: Bool { didSet { d.set(shareUploadOn, forKey: "shareUploadOn") } }
+    @Published var sharePullOn: Bool { didSet { d.set(sharePullOn, forKey: "sharePullOn") } }
     @Published var shareUploadSerial: String { didSet { d.set(shareUploadSerial, forKey: "shareUploadSerial") } }
 
     init() {
@@ -90,6 +91,7 @@ final class AppSettings: ObservableObject {
         sharePassword = d.object(forKey: "sharePassword") as? String ?? ""
         shareOutsideUS = d.object(forKey: "shareOutsideUS") as? Bool ?? false
         shareUploadOn = d.object(forKey: "shareUploadOn") as? Bool ?? false
+        sharePullOn = d.object(forKey: "sharePullOn") as? Bool ?? false
         shareUploadSerial = d.object(forKey: "shareUploadSerial") as? String ?? "SM00000000"
     }
 

@@ -58,7 +58,8 @@ final class CGMController: ObservableObject {
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
             ns.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: ns)
-        } else if !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty
+        } else if settings.sharePullOn
+                    && !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty
                     && !settings.sharePassword.isEmpty {
             status = "Connecting…"
             let share = DexcomShareSource(username: settings.shareUsername,

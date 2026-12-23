@@ -66,11 +66,26 @@ struct SettingsView: View {
                     .disableAutocorrection(true)
                 SecureField("Dexcom password", text: $settings.sharePassword)
                 Toggle("Outside the US", isOn: $settings.shareOutsideUS)
-                Toggle("Upload my readings to Share", isOn: $settings.shareUploadOn)
             } header: {
-                Text("Dexcom Share")
+                Text("Dexcom Account")
             } footer: {
-                Text("Sign in with your Dexcom account. As a backup data source it's used when no sensor is paired and no Nightscout site is set. With upload on, while you're connected to a sensor over Bluetooth your readings are pushed up to Share so they show in Dexcom Follow.")
+                Text("Your Dexcom login. On its own it does nothing until you turn on pull or upload below.")
+            }
+
+            Section {
+                Toggle("Pull readings from Share", isOn: $settings.sharePullOn)
+            } header: {
+                Text("Share — Pull In")
+            } footer: {
+                Text("Use Dexcom Share as a data source. Only used when no sensor is paired and no Nightscout site is set.")
+            }
+
+            Section {
+                Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
+            } header: {
+                Text("Share — Push Out")
+            } footer: {
+                Text("While you're connected to a sensor over Bluetooth, push your readings up to Share so they appear in the Dexcom Follow app. This is the opposite of pulling in, you'd use it when your data comes from a sensor, not from Share.")
             }
 
             Section("CGM") {
@@ -140,7 +155,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "48.0")
+            LabeledRow(title: "Version", value: "49.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)

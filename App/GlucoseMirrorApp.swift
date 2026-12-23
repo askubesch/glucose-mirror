@@ -36,6 +36,7 @@ struct GlucoseMirrorApp: App {
                 .onChange(of: settings.shareUsername) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.sharePassword) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.shareUploadOn) { _ in controller.configure(from: settings) }
+                .onChange(of: settings.sharePullOn) { _ in controller.configure(from: settings) }
         }
     }
 
