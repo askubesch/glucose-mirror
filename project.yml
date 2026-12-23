@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "38.0"
-    CURRENT_PROJECT_VERSION: "38"
+    MARKETING_VERSION: "39.0"
+    CURRENT_PROJECT_VERSION: "39"
     CODE_SIGN_STYLE: Automatic
 targets:
   GlucoseMirror:
@@ -23,8 +23,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Gluco
-        CFBundleShortVersionString: "38.0"
-        CFBundleVersion: "38"
+        CFBundleShortVersionString: "39.0"
+        CFBundleVersion: "39"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -63,8 +63,8 @@ targets:
       path: Watch/Info.plist
       properties:
         CFBundleDisplayName: Gluco
-        CFBundleShortVersionString: "38.0"
-        CFBundleVersion: "38"
+        CFBundleShortVersionString: "39.0"
+        CFBundleVersion: "39"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.kubesch.glucosemirror
         UIDeviceFamily:
@@ -83,7 +83,7 @@ targets:
   GlucoseMirrorComplication:
     type: app-extension
     platform: watchOS
-    deploymentTarget: "10.0"
+    deploymentTarget: "9.0"
     sources:
       - path: App/Models
       - path: App/Sources/GlucoseShare.swift
