@@ -243,7 +243,8 @@ struct StatsView: View {
     // MARK: data
 
     private func load() {
-        let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        var url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if url == "https://" || url == "http://" { url = "" }
         if url.isEmpty {
             readings = store.readings
             return

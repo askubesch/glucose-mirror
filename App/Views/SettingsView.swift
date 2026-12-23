@@ -23,6 +23,11 @@ struct SettingsView: View {
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
                     .keyboardType(.URL)
+                    .onAppear {
+                        if settings.nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty {
+                            settings.nightscoutURL = "https://"
+                        }
+                    }
                 TextField("Token (optional)", text: $settings.nightscoutToken)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
@@ -31,9 +36,9 @@ struct SettingsView: View {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     controller.configure(from: settings)
                 } label: {
-                    HStack { Spacer(); Text("Connect").bold(); Spacer() }
+                    Text("Connect").bold()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PressableConnectStyle())
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
 
                 if !controller.status.isEmpty {
@@ -135,7 +140,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "47.0")
+            LabeledRow(title: "Version", value: "48.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)
@@ -144,5 +149,19 @@ struct AboutView: View {
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Filled accent button that visibly depresses (scales and dims) while held.
+struct PressableConnectStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .foregroundColor(.white)
+            .background(Color.accentColor.opacity(configuration.isPressed ? 0.55 : 1.0))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

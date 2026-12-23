@@ -21,7 +21,9 @@ final class CGMController: ObservableObject {
     /// Pick the source from current settings.
     func configure(from settings: AppSettings) {
         let serial = settings.transmitterID.trimmingCharacters(in: .whitespacesAndNewlines)
-        let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        var url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A bare scheme ("https://") is a placeholder, not a configured site.
+        if url == "https://" || url == "http://" { url = "" }
 
         // Rebuild the Share upload hookup from scratch each time.
         uploadCancellable = nil
