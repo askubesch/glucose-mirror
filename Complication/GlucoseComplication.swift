@@ -59,16 +59,12 @@ private func rangeColor(_ v: Int?, _ e: GlucoseEntry) -> Color {
     return lightGreen
 }
 
-/// Compact trend graph for the rectangular slot, like the old Dexcom center,
-/// with the same colored bands as the app (olive high / dark in-range / red low).
+/// Compact trend graph for the rectangular slot, like the old Dexcom center.
+/// Complications render as a silhouette, so this uses faint gridlines and dots
+/// only, never filled bands (filled areas turn into a solid white block).
 struct MiniGraph: View {
     let entry: GlucoseEntry
     private let yMin = 40.0, yMax = 300.0
-    private let olive   = Color(red: 0.30, green: 0.26, blue: 0.06)
-    private let inRange = Color(white: 0.12)
-    private let lowBand = Color(red: 0.22, green: 0.03, blue: 0.03)
-    private let hLine   = Color(red: 0.98, green: 0.82, blue: 0.10)
-    private let lLine   = Color(red: 0.90, green: 0.22, blue: 0.22)
     var body: some View {
         Canvas { ctx, size in
             func y(_ v: Double) -> CGFloat {
@@ -78,16 +74,13 @@ struct MiniGraph: View {
                 entry.readings.count <= 1 ? 0 : CGFloat(i) / CGFloat(entry.readings.count - 1) * size.width
             }
             let hY = y(Double(entry.high)), lY = y(Double(entry.low))
-            ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: hY)), with: .color(olive))
-            ctx.fill(Path(CGRect(x: 0, y: hY, width: size.width, height: lY - hY)), with: .color(inRange))
-            ctx.fill(Path(CGRect(x: 0, y: lY, width: size.width, height: size.height - lY)), with: .color(lowBand))
             var hl = Path(); hl.move(to: CGPoint(x: 0, y: hY)); hl.addLine(to: CGPoint(x: size.width, y: hY))
-            ctx.stroke(hl, with: .color(hLine), lineWidth: 0.5)
+            ctx.stroke(hl, with: .color(.white.opacity(0.35)), lineWidth: 0.5)
             var ll = Path(); ll.move(to: CGPoint(x: 0, y: lY)); ll.addLine(to: CGPoint(x: size.width, y: lY))
-            ctx.stroke(ll, with: .color(lLine), lineWidth: 0.5)
+            ctx.stroke(ll, with: .color(.white.opacity(0.35)), lineWidth: 0.5)
             for (i, r) in entry.readings.enumerated() {
                 let p = CGPoint(x: x(i), y: y(Double(r.value)))
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 0.9, y: p.y - 0.9, width: 1.8, height: 1.8)),
+                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.0, y: p.y - 1.0, width: 2.0, height: 2.0)),
                          with: .color(.white))
             }
         }
@@ -104,17 +97,14 @@ struct GlucoseComplicationView: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
-            ZStack {
-                Circle().fill(color)
-                VStack(spacing: -3) {
-                    Text(text).font(.system(size: 19, weight: .bold)).foregroundColor(.black)
-                        .minimumScaleFactor(0.6)
-                    if entry.trend != .none {
-                        Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.black)
-                    }
+            VStack(spacing: -2) {
+                Text(text).font(.system(size: 18, weight: .bold))
+                    .minimumScaleFactor(0.5)
+                if entry.trend != .none {
+                    Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .bold))
                 }
             }
+            .foregroundColor(.white)
 
         case .accessoryCorner:
             // Number in the corner (range-colored), curved reading along the bezel.
@@ -160,9 +150,9 @@ extension View {
     /// render the "Please adopt containerBackground" placeholder.
     @ViewBuilder func widgetContainerBackground() -> some View {
         if #available(watchOSApplicationExtension 10.0, *) {
-            self.containerBackground(for: .widget) { Color.clear }
+            self.containerBackground(for: .widget) { AccessoryWidgetBackground() }
         } else {
-            self
+            self.background(AccessoryWidgetBackground())
         }
     }
 }

@@ -14,10 +14,10 @@ struct WatchTrendGraph: View {
 
     private let olive   = Color(red: 0.22, green: 0.19, blue: 0.04)
     private let inRange = Color(white: 0.12)
-    private let lowRed  = Color(red: 0.40, green: 0.05, blue: 0.05)
+    private let lowRed  = Color(red: 0.26, green: 0.03, blue: 0.03)
     private let highLine = Color(red: 1.00, green: 0.85, blue: 0.00)
     private let lowLine  = Color(red: 1.00, green: 0.20, blue: 0.20)
-    private let dots     = Color.white
+    private let dots     = Color(white: 0.85)
     private let nowLine  = Color(white: 0.32)
     private let axisText = Color(white: 0.92)
 
@@ -57,7 +57,7 @@ struct WatchTrendGraph: View {
                     ctx.stroke(nl, with: .color(nowLine), lineWidth: 0.5)
 
                     // Shrink dots on wider windows so they stop merging.
-                    let d: CGFloat = hours <= 1 ? 4.2 : (hours <= 3 ? 2.4 : (hours <= 6 ? 2.0 : (hours <= 12 ? 1.6 : 1.3)))
+                    let d: CGFloat = hours <= 1 ? 4.8 : (hours <= 3 ? 3.0 : (hours <= 6 ? 2.4 : (hours <= 12 ? 1.9 : 1.5)))
                     for r in readings {
                         let rect = CGRect(x: x(r.date) - d/2, y: y(Double(r.value)) - d/2, width: d, height: d)
                         ctx.fill(Path(ellipseIn: rect), with: .color(dots))
