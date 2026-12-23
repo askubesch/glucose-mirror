@@ -8,6 +8,10 @@ struct SettingsView: View {
 
     private let graphHeights = [250, 300, 350, 400]
 
+    @State private var connecting = false
+    // Kept warm so the very first tap actually fires a haptic.
+    private let haptics = UIImpactFeedbackGenerator(style: .medium)
+
     var body: some View {
         List {
             Section("Display") {
@@ -33,12 +37,15 @@ struct SettingsView: View {
                     .disableAutocorrection(true)
 
                 Button {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    haptics.impactOccurred()
+                    haptics.prepare()
+                    connecting = true
                     controller.configure(from: settings)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
                 } label: {
-                    Text("Connect").bold()
+                    Text(connecting ? "Connecting…" : "Connect").bold()
                 }
-                .buttonStyle(PressableConnectStyle())
+                .buttonStyle(PressableConnectStyle(active: connecting))
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
 
                 if !controller.status.isEmpty {
@@ -110,6 +117,7 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { haptics.prepare() }
     }
 
     private var statusIcon: String {
@@ -155,7 +163,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "51.0")
+            LabeledRow(title: "Version", value: "52.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)
@@ -170,20 +178,23 @@ struct AboutView: View {
 /// Filled button that clearly reacts when pressed: it shifts from blue to green,
 /// presses in, and brightens its border so the depression is unmistakable.
 struct PressableConnectStyle: ButtonStyle {
+    var active: Bool = false
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
+        let hot = pressed || active
         return configuration.label
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
             .foregroundColor(.white)
-            .background(pressed ? Color.green : Color.accentColor)
+            .background(hot ? Color.green : Color.accentColor)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.white.opacity(pressed ? 0.9 : 0.0), lineWidth: 2)
+                    .stroke(Color.white.opacity(hot ? 0.9 : 0.0), lineWidth: 2)
             )
             .scaleEffect(pressed ? 0.92 : 1.0)
-            .shadow(color: .black.opacity(pressed ? 0.0 : 0.25), radius: pressed ? 0 : 3, y: pressed ? 0 : 2)
+            .shadow(color: .black.opacity(hot ? 0.0 : 0.25), radius: hot ? 0 : 3, y: hot ? 0 : 2)
             .animation(.easeOut(duration: 0.1), value: pressed)
+            .animation(.easeOut(duration: 0.15), value: active)
     }
 }
