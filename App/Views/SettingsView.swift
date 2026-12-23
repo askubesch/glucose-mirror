@@ -9,8 +9,16 @@ struct SettingsView: View {
     private let graphHeights = [250, 300, 350, 400]
 
     @State private var connecting = false
+    @State private var lastConnectedURL = ""
     // Kept warm so the very first tap actually fires a haptic.
     private let haptics = UIImpactFeedbackGenerator(style: .medium)
+
+    // Grey/locked once connected, until the URL is edited in any way.
+    private var connectedLocked: Bool {
+        controller.status.lowercased().contains("connected to")
+            && !lastConnectedURL.isEmpty
+            && settings.nightscoutURL == lastConnectedURL
+    }
 
     var body: some View {
         List {
@@ -41,11 +49,13 @@ struct SettingsView: View {
                     haptics.prepare()
                     connecting = true
                     controller.configure(from: settings)
+                    lastConnectedURL = settings.nightscoutURL
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
                 } label: {
-                    Text(connecting ? "Connecting…" : "Connect").bold()
+                    Text(connecting ? "Connecting…" : (connectedLocked ? "Connected" : "Connect")).bold()
                 }
-                .buttonStyle(PressableConnectStyle(active: connecting))
+                .buttonStyle(PressableConnectStyle(active: connecting, locked: connectedLocked))
+                .disabled(connectedLocked)
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
 
                 if !controller.status.isEmpty {
@@ -179,14 +189,16 @@ struct AboutView: View {
 /// presses in, and brightens its border so the depression is unmistakable.
 struct PressableConnectStyle: ButtonStyle {
     var active: Bool = false
+    var locked: Bool = false
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         let hot = pressed || active
+        let fill: Color = locked ? Color(.systemGray3) : (hot ? Color.green : Color.accentColor)
         return configuration.label
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
-            .foregroundColor(.white)
-            .background(hot ? Color.green : Color.accentColor)
+            .foregroundColor(locked ? Color(.systemGray) : .white)
+            .background(fill)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
