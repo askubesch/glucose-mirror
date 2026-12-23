@@ -63,6 +63,16 @@ struct GlucoseComplicationView: View {
                 .font(.system(size: 20, weight: .semibold))
                 .widgetLabel("mg/dL")
                 .containerBackground(.clear, for: .widget)
+        case .accessoryRectangular:
+            HStack(spacing: 5) {
+                Text(text).font(.system(size: 26, weight: .bold))
+                if entry.trend != .none {
+                    Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 15, weight: .bold))
+                }
+                Text("mg/dL").font(.system(size: 13)).foregroundColor(.secondary)
+                Spacer(minLength: 0)
+            }
+            .containerBackground(.clear, for: .widget)
         case .accessoryInline:
             if entry.trend != .none {
                 Label("\(text) mg/dL", systemImage: arrowSymbol(entry.trend))
@@ -83,6 +93,6 @@ struct GlucoseComplication: Widget {
         }
         .configurationDisplayName("Glucose")
         .description("Your latest glucose and trend.")
-        .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryInline])
+        .supportedFamilies([.accessoryRectangular, .accessoryCircular, .accessoryCorner, .accessoryInline])
     }
 }

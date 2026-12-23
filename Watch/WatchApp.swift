@@ -20,6 +20,9 @@ struct GlucoseMirrorWatchApp: App {
                         }
                     }
                     WatchLink.shared.activate()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        WatchLink.shared.requestLatest()
+                    }
                 }
         }
     }
