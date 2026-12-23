@@ -24,8 +24,8 @@ struct WatchRootView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(alignment: .leading, spacing: 0) {
-                // Top cluster: label, number, mg/dL with even open gaps like the real app.
-                VStack(alignment: .leading, spacing: 6) {
+                // Top cluster hugs the very top so the graph can own the bottom half.
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Dexcom \(settings.displaySensor.rawValue)")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(label)
@@ -51,20 +51,18 @@ struct WatchRootView: View {
                             .foregroundColor(label)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                Spacer(minLength: 2)
-
-                // Graph fills the lower half of the screen.
+                // Graph starts at the vertical midline and fills the bottom half.
                 WatchTrendGraph(readings: store.readings(within: hours),
                                 hours: hours,
                                 now: store.now,
                                 settings: settings,
                                 scaleLabel: "\(Int(hours))HR")
-                    .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.5)
+                    .frame(maxWidth: .infinity, height: geo.size.height * 0.5)
             }
             .padding(.horizontal, 4)
             .padding(.top, -4)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .background(Color.black.ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
