@@ -59,10 +59,16 @@ private func rangeColor(_ v: Int?, _ e: GlucoseEntry) -> Color {
     return lightGreen
 }
 
-/// Compact trend graph for the rectangular slot, like the old Dexcom center.
+/// Compact trend graph for the rectangular slot, like the old Dexcom center,
+/// with the same colored bands as the app (olive high / dark in-range / red low).
 struct MiniGraph: View {
     let entry: GlucoseEntry
     private let yMin = 40.0, yMax = 300.0
+    private let olive   = Color(red: 0.30, green: 0.26, blue: 0.06)
+    private let inRange = Color(white: 0.12)
+    private let lowBand = Color(red: 0.22, green: 0.03, blue: 0.03)
+    private let hLine   = Color(red: 0.98, green: 0.82, blue: 0.10)
+    private let lLine   = Color(red: 0.90, green: 0.22, blue: 0.22)
     var body: some View {
         Canvas { ctx, size in
             func y(_ v: Double) -> CGFloat {
@@ -72,10 +78,13 @@ struct MiniGraph: View {
                 entry.readings.count <= 1 ? 0 : CGFloat(i) / CGFloat(entry.readings.count - 1) * size.width
             }
             let hY = y(Double(entry.high)), lY = y(Double(entry.low))
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: hY)), with: .color(olive))
+            ctx.fill(Path(CGRect(x: 0, y: hY, width: size.width, height: lY - hY)), with: .color(inRange))
+            ctx.fill(Path(CGRect(x: 0, y: lY, width: size.width, height: size.height - lY)), with: .color(lowBand))
             var hl = Path(); hl.move(to: CGPoint(x: 0, y: hY)); hl.addLine(to: CGPoint(x: size.width, y: hY))
-            ctx.stroke(hl, with: .color(.gray.opacity(0.7)), lineWidth: 0.5)
+            ctx.stroke(hl, with: .color(hLine), lineWidth: 0.5)
             var ll = Path(); ll.move(to: CGPoint(x: 0, y: lY)); ll.addLine(to: CGPoint(x: size.width, y: lY))
-            ctx.stroke(ll, with: .color(.gray.opacity(0.7)), lineWidth: 0.5)
+            ctx.stroke(ll, with: .color(lLine), lineWidth: 0.5)
             for (i, r) in entry.readings.enumerated() {
                 let p = CGPoint(x: x(i), y: y(Double(r.value)))
                 ctx.fill(Path(ellipseIn: CGRect(x: p.x - 0.9, y: p.y - 0.9, width: 1.8, height: 1.8)),
@@ -108,24 +117,29 @@ struct GlucoseComplicationView: View {
             }
 
         case .accessoryCorner:
+            // Number in the corner (range-colored), curved reading along the bezel.
             Text(text)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 18, weight: .bold))
                 .foregroundColor(color)
                 .widgetLabel {
-                    Gauge(value: Double(min(max(entry.value ?? entry.low, entry.urgentLow + 1), entry.urgentHigh - 1)),
-                          in: Double(entry.urgentLow)...Double(entry.urgentHigh)) { EmptyView() }
-                        .tint(color)
+                    Text("\(text) mg/dL")
                 }
 
         case .accessoryRectangular:
-            HStack(spacing: 5) {
-                VStack(alignment: .leading, spacing: -2) {
-                    Text(text).font(.system(size: 20, weight: .semibold))
+            // Colored graph fills the whole slot; number tucked top-left over it.
+            ZStack(alignment: .topLeading) {
+                MiniGraph(entry: entry)
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                HStack(spacing: 2) {
+                    Text(text).font(.system(size: 14, weight: .bold))
                     if entry.trend != .none {
-                        Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 11, weight: .semibold))
+                        Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .bold))
                     }
                 }
-                MiniGraph(entry: entry)
+                .foregroundColor(.white)
+                .shadow(color: .black.opacity(0.8), radius: 1)
+                .padding(.leading, 3)
+                .padding(.top, 1)
             }
 
         case .accessoryInline:
