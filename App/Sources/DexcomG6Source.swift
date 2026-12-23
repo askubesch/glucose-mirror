@@ -233,9 +233,11 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 let authed = data.count > 1 ? data[1] : 0
                 let bonded = data.count > 2 ? data[2] : 0
                 log("Auth status: authenticated=\(authed) bonded=\(bonded)")
-                if authed != 1 {
-                    status("Wrong transmitter serial")
-                    log("Authentication rejected. Check the serial number.")
+                // The G6 reports success as a nonzero value (commonly 2);
+                // only 0 is a real rejection.
+                if authed == 0 {
+                    status("Authentication rejected")
+                    log("Authentication rejected by the transmitter. Check the serial.")
                     return
                 }
                 if bonded != 1 {
