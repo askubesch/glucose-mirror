@@ -12,12 +12,12 @@ struct GlucoseMirrorWatchApp: App {
                 .environmentObject(store)
                 .environmentObject(settings)
                 .onAppear {
-                    WatchLink.shared.onReadings = { [store] readings in
+                    WatchLink.shared.onReadings = { [store, settings] readings in
                         store.replaceAll(readings)
-                        if let last = readings.max(by: { $0.date < $1.date }) {
-                            GlucoseShare.save(value: last.value, trend: last.trend, date: last.date)
-                            WidgetCenter.shared.reloadAllTimelines()
-                        }
+                        GlucoseShare.save(readings: readings,
+                                          low: settings.low, high: settings.high,
+                                          urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
+                        WidgetCenter.shared.reloadAllTimelines()
                     }
                     WatchLink.shared.activate()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
