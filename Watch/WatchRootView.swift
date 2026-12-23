@@ -24,8 +24,8 @@ struct WatchRootView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(alignment: .leading, spacing: 0) {
-                // Tight top cluster: label, number, mg/dL pulled together.
-                VStack(alignment: .leading, spacing: -2) {
+                // Top cluster: label, number, mg/dL with even open gaps like the real app.
+                VStack(alignment: .leading, spacing: 6) {
                     Text("Dexcom \(settings.displaySensor.rawValue)")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(label)
