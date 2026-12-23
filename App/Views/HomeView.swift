@@ -67,8 +67,8 @@ struct HomeView: View {
             VStack(spacing: 6) {
                 TeardropView(value: r.value,
                              trend: r.trend,
-                             ringColor: ringColor(r.value),
-                             numberColor: numberColor(r.value),
+                             discColor: Theme.teardropDisc(for: r.value, settings: settings, dark: dark),
+                             numberColor: Theme.teardropNumber(for: r.value, settings: settings, dark: dark),
                              stale: store.isStale,
                              dark: dark)
                 Text(store.ageLabel)
@@ -78,7 +78,7 @@ struct HomeView: View {
         } else {
             VStack(spacing: 6) {
                 TeardropView(value: 0, trend: .none,
-                             ringColor: Theme.tint(.inRange),
+                             discColor: Theme.innerDisc(dark),
                              numberColor: Theme.secondaryText(dark),
                              stale: true, dark: dark)
                 Text("waiting for first reading")
@@ -159,18 +159,6 @@ struct HomeView: View {
         let n = ranges.count
         let next = widen ? (i + 1) % n : (i - 1 + n) % n
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
-    }
-
-    private var colored: Bool { dark && settings.colorByRange }
-
-    private func ringColor(_ value: Int) -> Color {
-        // Light mode and dark-without-color keep the G6 gray teardrop regardless of value.
-        colored ? Theme.nightscout(for: value, settings: settings)
-                : Color(red: 0.569, green: 0.569, blue: 0.584)   // #919195
-    }
-    private func numberColor(_ value: Int) -> Color {
-        colored ? Theme.nightscout(for: value, settings: settings)
-                : Theme.primaryText(false)
     }
 
     private func label(for r: Double) -> String {

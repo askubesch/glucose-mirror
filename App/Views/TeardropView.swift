@@ -9,14 +9,16 @@ import SwiftUI
 struct TeardropView: View {
     let value: Int
     let trend: TrendDirection
-    let ringColor: Color
+    let discColor: Color
     let numberColor: Color
     let stale: Bool
     let dark: Bool
 
     private let size: CGFloat = 196
     private var R: CGFloat { size * 0.35 }
-    private var tint: Color { stale ? Color(white: dark ? 0.35 : 0.72) : ringColor }
+    // Outer teardrop is always gray, like the real G6; only the inner disc colors.
+    private var teardropGray: Color { Color(red: 0.569, green: 0.569, blue: 0.584) }
+    private var disc: Color { stale ? Theme.innerDisc(dark) : discColor }
 
     // Arrow native aspect (height / width) of the cropped assets.
     private var arrowAspect: CGFloat { trend.isDouble ? 176.0 / 168.0 : 196.0 / 108.0 }
@@ -29,8 +31,8 @@ struct TeardropView: View {
             // Gray teardrop, tail rotated to the trend. Round-join stroke softens
             // the tail point so the corner isn't razor sharp.
             TeardropShape()
-                .fill(tint)
-                .overlay(TeardropShape().stroke(tint, style: StrokeStyle(lineWidth: R * 0.05, lineJoin: .round)))
+                .fill(teardropGray)
+                .overlay(TeardropShape().stroke(teardropGray, style: StrokeStyle(lineWidth: R * 0.05, lineJoin: .round)))
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(trend.pointerAngle))
 
@@ -55,7 +57,7 @@ struct TeardropView: View {
                 .fill(Color.white)
                 .frame(width: 2 * R * 0.855, height: 2 * R * 0.855)
             Circle()
-                .fill(Theme.innerDisc(dark))
+                .fill(disc)
                 .frame(width: 2 * R * 0.80, height: 2 * R * 0.80)
 
             VStack(spacing: -1) {

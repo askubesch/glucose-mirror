@@ -10,14 +10,16 @@ struct SettingsView: View {
 
     @State private var connecting = false
     @State private var lastConnectedURL = ""
+    @State private var lastConnectedToken = ""
     // Kept warm so the very first tap actually fires a haptic.
     private let haptics = UIImpactFeedbackGenerator(style: .medium)
 
-    // Grey/locked once connected, until the URL is edited in any way.
+    // Grey/locked once connected, until the URL or token is edited in any way.
     private var connectedLocked: Bool {
         controller.status.lowercased().contains("connected to")
             && !lastConnectedURL.isEmpty
             && settings.nightscoutURL == lastConnectedURL
+            && settings.nightscoutToken == lastConnectedToken
     }
 
     var body: some View {
@@ -50,6 +52,7 @@ struct SettingsView: View {
                     connecting = true
                     controller.configure(from: settings)
                     lastConnectedURL = settings.nightscoutURL
+                    lastConnectedToken = settings.nightscoutToken
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
                 } label: {
                     Text(connecting ? "Connecting…" : (connectedLocked ? "Connected" : "Connect")).bold()
