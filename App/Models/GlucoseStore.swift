@@ -6,6 +6,9 @@ final class GlucoseStore: ObservableObject {
     @Published private(set) var readings: [GlucoseReading] = []
     @Published private(set) var now: Date = Date()
 
+    /// A publisher for readings changes, usable from other objects.
+    var readingsPublisher: AnyPublisher<[GlucoseReading], Never> { $readings.eraseToAnyPublisher() }
+
     private var ticker: AnyCancellable?
 
     init() {

@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct GlucoseMirrorWatchApp: App {
@@ -13,6 +14,10 @@ struct GlucoseMirrorWatchApp: App {
                 .onAppear {
                     WatchLink.shared.onReadings = { [store] readings in
                         store.replaceAll(readings)
+                        if let last = readings.max(by: { $0.date < $1.date }) {
+                            GlucoseShare.save(value: last.value, trend: last.trend, date: last.date)
+                            WidgetCenter.shared.reloadAllTimelines()
+                        }
                     }
                     WatchLink.shared.activate()
                 }

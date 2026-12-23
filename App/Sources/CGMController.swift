@@ -11,6 +11,8 @@ final class CGMController: ObservableObject {
     @Published private(set) var log: [String] = []
 
     private var source: GlucoseSource?
+    private var uploader: DexcomShareUploader?
+    private var uploadCancellable: AnyCancellable?
 
     init(store: GlucoseStore) {
         self.store = store
@@ -21,6 +23,10 @@ final class CGMController: ObservableObject {
         let serial = settings.transmitterID.trimmingCharacters(in: .whitespacesAndNewlines)
         let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        // Rebuild the Share upload hookup from scratch each time.
+        uploadCancellable = nil
+        uploader = nil
+
         if settings.sensorType == .g6 && !serial.isEmpty {
             status = "Starting Bluetooth…"
             log = []
@@ -28,6 +34,7 @@ final class CGMController: ObservableObject {
             g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g6.onLog = appendLog
             swap(to: g6)
+            startUploadIfNeeded(from: settings)
         } else if settings.sensorType == .g7 && !serial.isEmpty {
             status = "Starting Bluetooth…"
             log = []
@@ -35,6 +42,7 @@ final class CGMController: ObservableObject {
             g7.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g7.onLog = appendLog
             swap(to: g7)
+            startUploadIfNeeded(from: settings)
         } else if settings.sensorType == .g4 && !serial.isEmpty {
             status = "Starting Bluetooth…"
             log = []
@@ -42,6 +50,7 @@ final class CGMController: ObservableObject {
             g4.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g4.onLog = appendLog
             swap(to: g4)
+            startUploadIfNeeded(from: settings)
         } else if !url.isEmpty {
             status = "Connecting…"
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
@@ -62,6 +71,25 @@ final class CGMController: ObservableObject {
             store.replaceAll([])
             status = "Pair a sensor, or add Nightscout or Dexcom Share in Settings"
         }
+    }
+
+    /// While on a direct Bluetooth source, push each new reading up to Dexcom
+    /// Share so it shows in the Follow app.
+    private func startUploadIfNeeded(from settings: AppSettings) {
+        guard settings.shareUploadOn,
+              !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty,
+              !settings.sharePassword.isEmpty else { return }
+        let up = DexcomShareUploader(username: settings.shareUsername,
+                                     password: settings.sharePassword,
+                                     outsideUS: settings.shareOutsideUS,
+                                     receiverSN: settings.shareUploadSerial)
+        uploader = up
+        uploadCancellable = store.readingsPublisher
+            .dropFirst()
+            .sink { readings in
+                guard let last = readings.max(by: { $0.date < $1.date }) else { return }
+                up.upload(value: last.value, trend: last.trend, date: last.date)
+            }
     }
 
     private func appendLog(_ line: String) {

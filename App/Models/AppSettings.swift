@@ -54,6 +54,8 @@ final class AppSettings: ObservableObject {
     @Published var shareUsername: String { didSet { d.set(shareUsername, forKey: "shareUsername") } }
     @Published var sharePassword: String { didSet { d.set(sharePassword, forKey: "sharePassword") } }
     @Published var shareOutsideUS: Bool { didSet { d.set(shareOutsideUS, forKey: "shareOutsideUS") } }
+    @Published var shareUploadOn: Bool { didSet { d.set(shareUploadOn, forKey: "shareUploadOn") } }
+    @Published var shareUploadSerial: String { didSet { d.set(shareUploadSerial, forKey: "shareUploadSerial") } }
 
     init() {
         darkMode = d.object(forKey: "darkMode") as? Bool ?? false
@@ -87,6 +89,8 @@ final class AppSettings: ObservableObject {
         shareUsername = d.object(forKey: "shareUsername") as? String ?? ""
         sharePassword = d.object(forKey: "sharePassword") as? String ?? ""
         shareOutsideUS = d.object(forKey: "shareOutsideUS") as? Bool ?? false
+        shareUploadOn = d.object(forKey: "shareUploadOn") as? Bool ?? false
+        shareUploadSerial = d.object(forKey: "shareUploadSerial") as? String ?? "SM00000000"
     }
 
     var sensorType: SensorType {

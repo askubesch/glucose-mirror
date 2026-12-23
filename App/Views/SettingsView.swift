@@ -61,10 +61,11 @@ struct SettingsView: View {
                     .disableAutocorrection(true)
                 SecureField("Dexcom password", text: $settings.sharePassword)
                 Toggle("Outside the US", isOn: $settings.shareOutsideUS)
+                Toggle("Upload my readings to Share", isOn: $settings.shareUploadOn)
             } header: {
                 Text("Dexcom Share")
             } footer: {
-                Text("Another internet option, used when no sensor is paired and no Nightscout site is set. Sign in with your Dexcom account that has Share turned on.")
+                Text("Sign in with your Dexcom account. As a backup data source it's used when no sensor is paired and no Nightscout site is set. With upload on, while you're connected to a sensor over Bluetooth your readings are pushed up to Share so they show in Dexcom Follow.")
             }
 
             Section("CGM") {
@@ -134,7 +135,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "34.0")
+            LabeledRow(title: "Version", value: "35.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)

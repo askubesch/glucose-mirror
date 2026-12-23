@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "34.0"
-    CURRENT_PROJECT_VERSION: "34"
+    MARKETING_VERSION: "35.0"
+    CURRENT_PROJECT_VERSION: "35"
     CODE_SIGN_STYLE: Automatic
 targets:
   GlucoseMirror:
@@ -23,8 +23,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Gluco
-        CFBundleShortVersionString: "34.0"
-        CFBundleVersion: "34"
+        CFBundleShortVersionString: "35.0"
+        CFBundleVersion: "35"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -54,20 +54,54 @@ targets:
       - path: App/Theme.swift
       - path: App/Sources/GlucoseSource.swift
       - path: App/Sources/WatchLink.swift
+      - path: App/Sources/GlucoseShare.swift
       - path: Watch
+    dependencies:
+      - target: GlucoseMirrorComplication
+        embed: true
     info:
       path: Watch/Info.plist
       properties:
         CFBundleDisplayName: Gluco
-        CFBundleShortVersionString: "34.0"
-        CFBundleVersion: "34"
+        CFBundleShortVersionString: "35.0"
+        CFBundleVersion: "35"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.kubesch.glucosemirror
         UIDeviceFamily:
           - 4
+    entitlements:
+      path: Watch/Watch.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.kubesch.glucosemirror
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kubesch.glucosemirror.watchkitapp
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "4"
+
+  GlucoseMirrorComplication:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: App/Models
+      - path: App/Sources/GlucoseShare.swift
+      - path: Complication
+    info:
+      path: Complication/Info.plist
+      properties:
+        CFBundleDisplayName: Gluco
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Complication/Complication.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.kubesch.glucosemirror
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kubesch.glucosemirror.watchkitapp.complication
         GENERATE_INFOPLIST_FILE: "NO"
         TARGETED_DEVICE_FAMILY: "4"
 
