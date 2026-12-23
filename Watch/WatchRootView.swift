@@ -22,46 +22,52 @@ struct WatchRootView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 1) {
+        GeometryReader { geo in
+            VStack(alignment: .leading, spacing: 0) {
+                // Tight top cluster: label, number, mg/dL pulled together.
+                VStack(alignment: .leading, spacing: -2) {
                     Text("Dexcom \(settings.displaySensor.rawValue)")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundColor(label)
                         .frame(maxWidth: .infinity, alignment: .trailing)
 
                     if let r = store.latest {
-                        HStack(alignment: .center, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text("\(r.value)")
-                                .font(.system(size: 46, weight: .bold))
+                                .font(.system(size: 38, weight: .medium))
                             trendArrow(r.trend)
-                                .font(.system(size: 26, weight: .semibold))
+                                .font(.system(size: 20, weight: .medium))
                         }
                         .foregroundColor(numberColor(r.value))
                         Text("mg/dL")
-                            .font(.system(size: 13))
+                            .font(.system(size: 12))
                             .foregroundColor(label)
                     } else {
                         Text("---")
-                            .font(.system(size: 46, weight: .bold))
+                            .font(.system(size: 38, weight: .medium))
                             .foregroundColor(label)
                         Text("No data yet")
-                            .font(.system(size: 13))
+                            .font(.system(size: 12))
                             .foregroundColor(label)
                     }
                 }
-                .padding(.horizontal, 4)
 
+                Spacer(minLength: 2)
+
+                // Graph fills the lower half of the screen.
                 WatchTrendGraph(readings: store.readings(within: hours),
                                 hours: hours,
                                 now: store.now,
                                 settings: settings,
                                 scaleLabel: "\(Int(hours))HR")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity, height: geo.size.height * 0.5)
             }
+            .padding(.horizontal, 4)
+            .padding(.top, -4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Color.black.ignoresSafeArea())
-            .ignoresSafeArea(edges: .bottom)
+        }
+        .background(Color.black.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
         .gesture(
             DragGesture(minimumDistance: 18)
                 .onEnded { v in
