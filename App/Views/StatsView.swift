@@ -162,10 +162,24 @@ struct StatsView: View {
             Form {
                 Section(header: Text("Target Range"),
                         footer: Text("These are your Low and High alarm levels. Very Low and Very High don't change.")) {
-                    Stepper("Low   \(editLow) mg/dL", value: $editLow,
-                            in: (settings.urgentLow + 1)...(editHigh - 1))
-                    Stepper("High   \(editHigh) mg/dL", value: $editHigh,
-                            in: (editLow + 1)...(settings.urgentHigh - 1))
+                    HStack {
+                        Text("Low")
+                        Spacer()
+                        TextField("Low", value: $editLow, format: .number)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 80)
+                        Text("mg/dL").foregroundColor(.secondary)
+                    }
+                    HStack {
+                        Text("High")
+                        Spacer()
+                        TextField("High", value: $editHigh, format: .number)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 80)
+                        Text("mg/dL").foregroundColor(.secondary)
+                    }
                 }
             }
             .navigationTitle("Target Range")
@@ -176,8 +190,10 @@ struct StatsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        settings.low = editLow
-                        settings.high = editHigh
+                        let lo = max(settings.urgentLow + 1, min(editLow, settings.urgentHigh - 2))
+                        let hi = max(lo + 1, min(editHigh, settings.urgentHigh - 1))
+                        settings.low = lo
+                        settings.high = hi
                         editingTarget = false
                     }
                 }

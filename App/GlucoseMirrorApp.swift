@@ -19,7 +19,11 @@ struct GlucoseMirrorApp: App {
                 .environmentObject(controller)
                 .environmentObject(settings)
                 .preferredColorScheme(settings.darkMode ? .dark : .light)
-                .onAppear { controller.configure(from: settings) }
+                .onAppear {
+                    controller.configure(from: settings)
+                    WatchLink.shared.activate()
+                }
+                .onChange(of: store.readings) { _ in WatchLink.shared.send(store.readings) }
                 .onChange(of: settings.transmitterID) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.sensorTypeRaw) { _ in controller.configure(from: settings) }
                 .onChange(of: settings.nightscoutURL) { _ in controller.configure(from: settings) }

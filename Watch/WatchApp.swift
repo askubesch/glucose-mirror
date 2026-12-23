@@ -10,6 +10,12 @@ struct GlucoseMirrorWatchApp: App {
             WatchRootView()
                 .environmentObject(store)
                 .environmentObject(settings)
+                .onAppear {
+                    WatchLink.shared.onReadings = { [store] readings in
+                        store.replaceAll(readings)
+                    }
+                    WatchLink.shared.activate()
+                }
         }
     }
 }

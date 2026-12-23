@@ -22,9 +22,8 @@ struct WatchRootView: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
                     Text("Dexcom \(settings.displaySensor.rawValue)")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundColor(label)
@@ -56,13 +55,12 @@ struct WatchRootView: View {
                                 now: store.now,
                                 settings: settings,
                                 scaleLabel: "\(Int(hours))HR")
-                    .frame(width: geo.size.width, height: geo.size.height * 0.48)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-        .background(Color.black.ignoresSafeArea())
-        .ignoresSafeArea(edges: .bottom)
+            .background(Color.black.ignoresSafeArea())
+            .ignoresSafeArea(edges: .bottom)
         .gesture(
             DragGesture(minimumDistance: 18)
                 .onEnded { v in
