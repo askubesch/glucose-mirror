@@ -87,7 +87,7 @@ struct StatsView: View {
                     Text("Average Glucose")
                         .font(.system(size: 14, weight: .medium)).foregroundColor(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(Int(mean.rounded()))").font(.system(size: 46, weight: .bold))
+                        Text("\(Int(mean.rounded()))").font(.system(size: 34, weight: .bold))
                         Text("mg/dL").font(.system(size: 15, weight: .medium)).foregroundColor(.secondary)
                     }
                 }
@@ -107,7 +107,7 @@ struct StatsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(Int(pct(.inRange).rounded()))%")
-                        .font(.system(size: 42, weight: .heavy)).foregroundColor(.primary)
+                        .font(.system(size: 32, weight: .heavy)).foregroundColor(.primary)
                     Text("In Range").font(.system(size: 16, weight: .semibold)).foregroundColor(.primary)
                     Spacer()
                     if let d = inRangeDelta {
