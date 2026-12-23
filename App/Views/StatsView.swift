@@ -11,7 +11,7 @@ struct StatsView: View {
     @State private var editLow: Int = 70
     @State private var editHigh: Int = 150
 
-    private let periods: [Int] = [1, 2, 3, 4, 5, 6, 7, 14, 30]
+    private let periods: [Int] = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60, 90]
 
     // In range green; slightly high / low yellow; very high / very low red.
     private let cVeryHigh = Color(red: 0.84, green: 0.15, blue: 0.15)
@@ -115,7 +115,7 @@ struct StatsView: View {
                             Text(d >= 0 ? "▲ \(Int(d.rounded()))%" : "▼ \(Int(abs(d).rounded()))%")
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundColor(.primary)
-                            Text("vs prior \(days == 1 ? "24h" : "\(days)d")")
+                            Text("vs prior \(days)d")
                                 .font(.system(size: 11)).foregroundColor(.secondary)
                         }
                     }
@@ -317,7 +317,7 @@ struct StatsView: View {
             HStack(spacing: 8) {
                 ForEach(periods, id: \.self) { d in
                     Button { days = d } label: {
-                        Text(d == 1 ? "24h" : "\(d)d")
+                        Text("\(d)d")
                             .font(.system(size: 15, weight: days == d ? .semibold : .regular))
                             .padding(.vertical, 7).padding(.horizontal, 14)
                             .background(Capsule().fill(days == d ? Color.accentColor : Color.gray.opacity(0.25)))
