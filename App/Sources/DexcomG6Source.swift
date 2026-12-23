@@ -292,15 +292,18 @@ private extension DexcomG6Source {
 
     func aesECB(_ input: Data, key: Data) -> Data? {
         var out = Data(count: input.count + kCCBlockSizeAES128)
+        let outCount = out.count
+        let keyCount = key.count
+        let inCount = input.count
         var moved = 0
         let status = out.withUnsafeMutableBytes { o in
             input.withUnsafeBytes { i in
                 key.withUnsafeBytes { k in
                     CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES),
                             CCOptions(kCCOptionECBMode),
-                            k.baseAddress, key.count, nil,
-                            i.baseAddress, input.count,
-                            o.baseAddress, out.count, &moved)
+                            k.baseAddress, keyCount, nil,
+                            i.baseAddress, inCount,
+                            o.baseAddress, outCount, &moved)
                 }
             }
         }
