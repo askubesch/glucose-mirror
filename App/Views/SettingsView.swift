@@ -155,7 +155,7 @@ struct AboutView: View {
     var body: some View {
         List {
             LabeledRow(title: "App", value: "Gluco")
-            LabeledRow(title: "Version", value: "50.0")
+            LabeledRow(title: "Version", value: "51.0")
             Section {
                 Text("A personal display for your own Dexcom data. Not a medical device. Confirm readings with a fingerstick before acting on them.")
                     .font(.footnote)
@@ -167,16 +167,23 @@ struct AboutView: View {
     }
 }
 
-/// Filled accent button that visibly depresses (scales and dims) while held.
+/// Filled button that clearly reacts when pressed: it shifts from blue to green,
+/// presses in, and brightens its border so the depression is unmistakable.
 struct PressableConnectStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let pressed = configuration.isPressed
+        return configuration.label
             .frame(maxWidth: .infinity)
             .padding(.vertical, 11)
             .foregroundColor(.white)
-            .background(Color.accentColor.opacity(configuration.isPressed ? 0.55 : 1.0))
+            .background(pressed ? Color.green : Color.accentColor)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(Color.white.opacity(pressed ? 0.9 : 0.0), lineWidth: 2)
+            )
+            .scaleEffect(pressed ? 0.92 : 1.0)
+            .shadow(color: .black.opacity(pressed ? 0.0 : 0.25), radius: pressed ? 0 : 3, y: pressed ? 0 : 2)
+            .animation(.easeOut(duration: 0.1), value: pressed)
     }
 }
