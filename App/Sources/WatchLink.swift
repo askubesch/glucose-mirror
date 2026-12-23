@@ -14,10 +14,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
     var onThresholds: ((Int, Int, Int, Int) -> Void)?
     /// Set on the watch to receive the active sensor label ("G4"/"G6"/"G7").
     var onSensor: ((String) -> Void)?
+    /// Set on the watch to receive the watch-specific graph height.
+    var onGraphHeight: ((Int) -> Void)?
 
     private var latest: [[String: Any]] = []
     private var thr: [String: Int] = [:]
     private var sensor: String = ""
+    private var graphH: Int = 0
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -43,6 +46,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
         pushContext()
     }
 
+    /// Phone: remember and push the watch-specific graph height.
+    func setGraphHeight(_ h: Int) {
+        graphH = h
+        pushContext()
+    }
+
     /// Watch: ask the phone for the current readings (needs both apps active).
     func requestLatest() {
         guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
@@ -61,6 +70,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         if !latest.isEmpty { ctx["readings"] = latest }
         if !thr.isEmpty { ctx["thr"] = thr }
         if !sensor.isEmpty { ctx["sns"] = sensor }
+        if graphH > 0 { ctx["gh"] = graphH }
         guard !ctx.isEmpty else { return }
         try? WCSession.default.updateApplicationContext(ctx)
     }
@@ -73,6 +83,9 @@ final class WatchLink: NSObject, WCSessionDelegate {
         }
         if let sns = ctx["sns"] as? String {
             DispatchQueue.main.async { self.onSensor?(sns) }
+        }
+        if let gh = ctx["gh"] as? Int {
+            DispatchQueue.main.async { self.onGraphHeight?(gh) }
         }
         guard let arr = ctx["readings"] as? [[String: Any]] else { return }
         let readings: [GlucoseReading] = arr.compactMap { e in
@@ -95,6 +108,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         var reply: [String: Any] = ["readings": latest]
         if !thr.isEmpty { reply["thr"] = thr }
         if !sensor.isEmpty { reply["sns"] = sensor }
+        if graphH > 0 { reply["gh"] = graphH }
         replyHandler(reply)
     }
 

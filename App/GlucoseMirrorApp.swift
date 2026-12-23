@@ -6,6 +6,7 @@ struct GlucoseMirrorApp: App {
     @StateObject private var store: GlucoseStore
     @StateObject private var controller: CGMController
     @StateObject private var settings = AppSettings()
+    @ObservedObject private var engine = AlertEngine.shared
 
     init() {
         let s = GlucoseStore()
@@ -15,10 +16,17 @@ struct GlucoseMirrorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
-                .environmentObject(store)
-                .environmentObject(controller)
-                .environmentObject(settings)
+            ZStack(alignment: .top) {
+                HomeView()
+                    .environmentObject(store)
+                    .environmentObject(controller)
+                    .environmentObject(settings)
+                if let alarm = engine.active {
+                    AlarmBanner(alarm: alarm) { engine.silence() }
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+                .animation(.easeOut(duration: 0.2), value: engine.active)
                 .preferredColorScheme(settings.darkMode ? .dark : .light)
                 .onAppear {
                     controller.configure(from: settings)
@@ -27,7 +35,9 @@ struct GlucoseMirrorApp: App {
                     WatchLink.shared.setThresholds(low: settings.low, high: settings.high,
                                                    urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
                     WatchLink.shared.setSensor(settings.displaySensor.rawValue)
+                    WatchLink.shared.setGraphHeight(settings.watchGraphHeight)
                 }
+                .onChange(of: settings.watchGraphHeight) { _ in WatchLink.shared.setGraphHeight(settings.watchGraphHeight) }
                 .onChange(of: store.readings) { _ in
                     WatchLink.shared.send(store.readings)
                     saveShareAndReloadWidget()
@@ -63,5 +73,38 @@ struct GlucoseMirrorApp: App {
                           low: settings.low, high: settings.high,
                           urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+}
+
+/// Red banner shown across the top when an alarm is sounding, with a Silence button.
+struct AlarmBanner: View {
+    let alarm: AlertEngine.ActiveAlarm
+    let onSilence: () -> Void
+
+    private var isLow: Bool { alarm.title.contains("Low") }
+    private var color: Color {
+        isLow ? Color(red: 0.90, green: 0.20, blue: 0.20) : Color(red: 0.95, green: 0.72, blue: 0.10)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(alarm.title).font(.headline)
+                Text("\(alarm.value) mg/dL").font(.subheadline).opacity(0.9)
+            }
+            Spacer()
+            Button(action: onSilence) {
+                Text("Silence").bold()
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(Color.white.opacity(0.25))
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.top, 50)
+        .frame(maxWidth: .infinity)
+        .background(color.ignoresSafeArea(edges: .top))
     }
 }

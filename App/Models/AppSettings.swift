@@ -27,6 +27,7 @@ final class AppSettings: ObservableObject {
     @Published var urgentLow: Int { didSet { d.set(urgentLow, forKey: "urgentLow") } }
     @Published var urgentHigh: Int { didSet { d.set(urgentHigh, forKey: "urgentHigh") } }
     @Published var graphHeight: Int { didSet { d.set(graphHeight, forKey: "graphHeight") } }
+    @Published var watchGraphHeight: Int { didSet { d.set(watchGraphHeight, forKey: "watchGraphHeight") } }
     @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
     // What the sensor label reads when the data is coming from Nightscout.
     @Published var nightscoutSensorRaw: String { didSet { d.set(nightscoutSensorRaw, forKey: "nightscoutSensorRaw") } }
@@ -78,6 +79,7 @@ final class AppSettings: ObservableObject {
         urgentLow = d.object(forKey: "urgentLow") as? Int ?? 55
         urgentHigh = d.object(forKey: "urgentHigh") as? Int ?? 230
         graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
+        watchGraphHeight = d.object(forKey: "watchGraphHeight") as? Int ?? 300
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         nightscoutSensorRaw = d.object(forKey: "nightscoutSensorRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""

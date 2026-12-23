@@ -25,7 +25,7 @@ struct WatchTrendGraph: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let yMax = Double(settings.graphHeight)
+            let yMax = Double(settings.watchGraphHeight)
             // Now line sits inset from the right, leaving a future gap like the real app.
             let plotW = w * 0.86
 

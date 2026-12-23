@@ -9,8 +9,13 @@ import UserNotifications
 ///   • "Repeat": once it has fired, it stays quiet this many minutes before it can
 ///     fire again (the snooze). 0 means it fires once and waits for the value to
 ///     come back in range.
-final class AlertEngine {
+/// When an alert fires it plays the sound 5 times with a pause, shows an in-app
+/// banner with a Silence button, and posts a notification for the background.
+final class AlertEngine: ObservableObject {
     static let shared = AlertEngine()
+
+    struct ActiveAlarm: Equatable { let key: String; let title: String; let value: Int }
+    @Published var active: ActiveAlarm?
 
     private var outOfRangeSince: [String: Date] = [:]
     private var lastFired: [String: Date] = [:]
@@ -19,13 +24,19 @@ final class AlertEngine {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
+    /// The Silence button: stop the sound, clear the banner, and start this alert's
+    /// snooze from the moment it was acknowledged.
+    func silence() {
+        SoundPlayer.shared.stop()
+        if let key = active?.key { lastFired[key] = Date() }
+        active = nil
+    }
+
     /// Call on every new reading.
     func evaluate(value: Int, at date: Date, settings: AppSettings) {
         guard settings.alertsEnabled else { return }
         let now = Date()
 
-        // Order matters: urgent conditions own the value so the plain low/high
-        // don't double-fire when it's actually urgent.
         let isUrgentLow = value <= settings.urgentLow
         let isLow = value <= settings.low && value > settings.urgentLow
         let isUrgentHigh = value >= settings.urgentHigh
@@ -53,44 +64,41 @@ final class AlertEngine {
                        forMin: Int, repeatMin: Int,
                        style: String, sound: String,
                        title: String, value: Int, now: Date) {
-        // Not in this condition (or alert off): reset so the sustained timer starts
-        // fresh next time, and allow it to fire again once it comes back.
         guard on, active else {
             outOfRangeSince[key] = nil
             lastFired[key] = nil
+            // Value came back in range: clear this alert's banner if it's showing.
+            if self.active?.key == key { DispatchQueue.main.async { self.active = nil } }
             return
         }
 
-        // Mark when the out-of-range stretch began.
         let since = outOfRangeSince[key] ?? now
         if outOfRangeSince[key] == nil { outOfRangeSince[key] = now }
 
-        // Hasn't been out of range long enough yet.
         if now.timeIntervalSince(since) < Double(forMin) * 60 { return }
 
-        // Still snoozed from the last time it fired.
         if let last = lastFired[key] {
-            if repeatMin == 0 { return }                                  // fire once only
+            if repeatMin == 0 { return }
             if now.timeIntervalSince(last) < Double(repeatMin) * 60 { return }
         }
 
-        fire(style: style, sound: sound, title: title, value: value)
+        fire(key: key, style: style, sound: sound, title: title, value: value)
         lastFired[key] = now
     }
 
-    private func fire(style: String, sound: String, title: String, value: Int) {
+    private func fire(key: String, style: String, sound: String, title: String, value: Int) {
         if style == "vibrate" {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
         } else {
-            SoundPlayer.play(sound)
+            SoundPlayer.shared.start(sound, times: 5)
         }
-        // Also post a banner so it shows when the app is in the background.
+        DispatchQueue.main.async {
+            self.active = ActiveAlarm(key: key, title: title, value: value)
+        }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = "\(value) mg/dL"
-        if style != "vibrate" {
-            content.sound = .default
-        }
+        if style != "vibrate" { content.sound = .default }
         let req = UNNotificationRequest(identifier: "\(title)-\(Date().timeIntervalSince1970)",
                                         content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)

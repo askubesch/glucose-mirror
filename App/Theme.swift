@@ -22,11 +22,9 @@ enum Theme {
         }
     }
 
-    // Urgent/low red: bright and punchy in dark mode, the Dexcom app's red in light.
-    static func urgentRed(_ dark: Bool) -> Color {
-        dark ? Color(red: 0.98, green: 0.05, blue: 0.05)
-             : Color(red: 0.898, green: 0.231, blue: 0.216)
-    }
+    // Low is a bright red; very low (urgent) is a deeper red. Same in light and dark.
+    static let lowRed = Color(red: 0.96, green: 0.19, blue: 0.19)
+    static let veryLowRed = Color(red: 0.74, green: 0.03, blue: 0.08)
 
     // High yellow: Nightscout yellow in dark mode, the Dexcom app's yellow in light.
     static func highYellow(_ dark: Bool) -> Color {
@@ -37,9 +35,10 @@ enum Theme {
     // The teardrop's INNER disc color by range (the outer teardrop stays gray).
     static func teardropDisc(for value: Int, settings: AppSettings, dark: Bool) -> Color {
         switch range(for: value, settings: settings) {
-        case .urgentLow, .low: return urgentRed(dark)
-        case .high:            return highYellow(dark)
-        case .inRange:         return innerDisc(dark)
+        case .urgentLow: return veryLowRed
+        case .low:       return lowRed
+        case .high:      return highYellow(dark)
+        case .inRange:   return innerDisc(dark)
         }
     }
 

@@ -14,11 +14,11 @@ struct StatsView: View {
     private let periods: [Int] = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60, 90]
 
     // In range green; slightly high / low yellow; very high / very low red.
-    private let cVeryHigh = Color(red: 0.84, green: 0.15, blue: 0.15)
-    private let cHigh = Color(red: 0.97, green: 0.80, blue: 0.18)
-    private let cInRange = Color(red: 0.30, green: 0.75, blue: 0.30)
-    private let cLow = Color(red: 0.97, green: 0.80, blue: 0.18)
-    private let cVeryLow = Color(red: 0.84, green: 0.15, blue: 0.15)
+    private let cVeryHigh = Color(red: 0.95, green: 0.55, blue: 0.10)   // orange
+    private let cHigh = Color(red: 0.97, green: 0.80, blue: 0.18)       // yellow
+    private let cInRange = Color(red: 0.30, green: 0.75, blue: 0.30)    // green
+    private let cLow = Color(red: 0.96, green: 0.19, blue: 0.19)        // red
+    private let cVeryLow = Color(red: 0.74, green: 0.03, blue: 0.08)    // deeper red
 
     private var dark: Bool { settings.darkMode }
     private var cardBG: Color { Color(white: dark ? 0.12 : 0.955) }
@@ -207,17 +207,14 @@ struct StatsView: View {
             (pct(.veryHigh), cVeryHigh), (pct(.high), cHigh), (pct(.inRange), cInRange),
             (pct(.low), cLow), (pct(.veryLow), cVeryLow)
         ].filter { $0.0 > 0 }
-        let h: CGFloat = 158
+        let h: CGFloat = 116
         return VStack(spacing: 0) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, s in
                 Rectangle().fill(s.1).frame(height: max(4, CGFloat(s.0 / 100) * h))
-                if i < segs.count - 1 {
-                    Rectangle().fill(cardBG).frame(height: 3)   // gap, not black
-                }
             }
         }
-        .frame(width: 44, height: h)
-        .clipShape(RoundedRectangle(cornerRadius: 7))
+        .frame(width: 58, height: h)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
     private func tirRow(_ label: String, _ p: Double, _ c: Color, bold: Bool) -> some View {

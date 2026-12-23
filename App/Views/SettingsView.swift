@@ -30,6 +30,9 @@ struct SettingsView: View {
                 Picker("Graph Height", selection: $settings.graphHeight) {
                     ForEach(graphHeights, id: \.self) { Text("\($0) mg/dL").tag($0) }
                 }
+                Picker("Watch Graph Height", selection: $settings.watchGraphHeight) {
+                    ForEach(graphHeights, id: \.self) { Text("\($0) mg/dL").tag($0) }
+                }
             }
 
             Section {
