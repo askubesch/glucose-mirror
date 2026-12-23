@@ -28,7 +28,7 @@ struct WatchRootView: View {
                 // the number and mg/dL. Negative spacing cancels the font's leading.
                 VStack(alignment: .leading, spacing: -4) {
                     Text("Dexcom \(settings.sensorLabel)")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 18, weight: .medium))
                         .foregroundColor(label)
                         .frame(maxWidth: .infinity, alignment: .trailing)
 
