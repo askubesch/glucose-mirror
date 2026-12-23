@@ -14,10 +14,10 @@ struct AlertsView: View {
             }
 
             Section(footer: Text("Tap an alert to set its level, and its own sound or vibration. Low and High also set the in-range band on the graph.")) {
-                row("Urgent Low", $settings.urgentLow, $settings.urgentLowOn, $settings.urgentLowStyle, $settings.urgentLowSound)
-                row("Low", $settings.low, $settings.lowOn, $settings.lowStyle, $settings.lowSound)
-                row("High", $settings.high, $settings.highOn, $settings.highStyle, $settings.highSound)
-                row("Urgent High", $settings.urgentHigh, $settings.urgentHighOn, $settings.urgentHighStyle, $settings.urgentHighSound)
+                row("Urgent Low", $settings.urgentLow, $settings.urgentLowOn, $settings.urgentLowStyle, $settings.urgentLowSound, $settings.urgentLowFor, $settings.urgentLowRepeat, above: false)
+                row("Low", $settings.low, $settings.lowOn, $settings.lowStyle, $settings.lowSound, $settings.lowFor, $settings.lowRepeat, above: false)
+                row("High", $settings.high, $settings.highOn, $settings.highStyle, $settings.highSound, $settings.highFor, $settings.highRepeat, above: true)
+                row("Urgent High", $settings.urgentHigh, $settings.urgentHighOn, $settings.urgentHighStyle, $settings.urgentHighSound, $settings.urgentHighFor, $settings.urgentHighRepeat, above: true)
             }
             .disabled(!masterOn)
             .opacity(masterOn ? 1 : 0.4)
@@ -27,9 +27,11 @@ struct AlertsView: View {
     }
 
     private func row(_ title: String, _ value: Binding<Int>, _ on: Binding<Bool>,
-                     _ style: Binding<String>, _ sound: Binding<String>) -> some View {
+                     _ style: Binding<String>, _ sound: Binding<String>,
+                     _ forMin: Binding<Int>, _ repeatMin: Binding<Int>, above: Bool) -> some View {
         NavigationLink {
-            AlertDetailView(title: title, value: value, on: on, style: style, sound: sound)
+            AlertDetailView(title: title, value: value, on: on, style: style, sound: sound,
+                            forMin: forMin, repeatMin: repeatMin, above: above)
         } label: {
             HStack(spacing: 10) {
                 Text(title)
@@ -49,8 +51,21 @@ struct AlertDetailView: View {
     @Binding var on: Bool
     @Binding var style: String
     @Binding var sound: String
+    @Binding var forMin: Int
+    @Binding var repeatMin: Int
+    let above: Bool
 
     private let sounds = ["High Alert", "Low Alert"]
+    private let forOptions = [0, 5, 10, 15, 20, 25, 30]
+    private let repeatOptions = [0, 30, 45, 60, 90, 120, 180, 240]
+
+    static func timeLabel(_ m: Int) -> String {
+        if m == 0 { return "0 minute" }
+        let h = m / 60, mm = m % 60
+        if h == 0 { return "\(m) minutes" }
+        let hs = h == 1 ? "1 hour" : "\(h) hours"
+        return mm == 0 ? hs : "\(hs), \(mm) minutes"
+    }
 
     var body: some View {
         List {
@@ -60,7 +75,7 @@ struct AlertDetailView: View {
 
             Section("Level") {
                 HStack {
-                    Text("Alert at")
+                    Text(above ? "Notify me above" : "Notify me below")
                     Spacer()
                     TextField("", value: $value, format: .number)
                         .keyboardType(.numberPad)
@@ -71,6 +86,21 @@ struct AlertDetailView: View {
                     Text("mg/dL").foregroundColor(.secondary)
                 }
             }
+
+            Section(footer: Text("How long the glucose must stay \(above ? "above" : "below") the level before this alert sounds, and how long it waits before sounding again once you've been alerted.")) {
+                NavigationLink {
+                    MinuteWheelView(title: "For More Than", selection: $forMin, options: forOptions)
+                } label: {
+                    HStack { Text("For More Than"); Spacer(); Text(Self.timeLabel(forMin)).foregroundColor(.secondary) }
+                }
+                NavigationLink {
+                    MinuteWheelView(title: "Repeat", selection: $repeatMin, options: repeatOptions)
+                } label: {
+                    HStack { Text("Repeat"); Spacer(); Text(Self.timeLabel(repeatMin)).foregroundColor(.secondary) }
+                }
+            }
+            .disabled(!on)
+            .opacity(on ? 1 : 0.4)
 
             Section("Alert Style") {
                 Picker("Type", selection: $style) {
@@ -90,6 +120,22 @@ struct AlertDetailView: View {
             .disabled(!on)
             .opacity(on ? 1 : 0.4)
         }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Full-screen wheel picker, pushed like the Dexcom "For More Than" / "Repeat" screens.
+struct MinuteWheelView: View {
+    let title: String
+    @Binding var selection: Int
+    let options: [Int]
+
+    var body: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options, id: \.self) { Text(AlertDetailView.timeLabel($0)).tag($0) }
+        }
+        .pickerStyle(.wheel)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

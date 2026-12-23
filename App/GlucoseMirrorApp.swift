@@ -22,6 +22,7 @@ struct GlucoseMirrorApp: App {
                 .preferredColorScheme(settings.darkMode ? .dark : .light)
                 .onAppear {
                     controller.configure(from: settings)
+                    AlertEngine.shared.requestAuthorization()
                     WatchLink.shared.activate()
                     WatchLink.shared.setThresholds(low: settings.low, high: settings.high,
                                                    urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
@@ -30,6 +31,7 @@ struct GlucoseMirrorApp: App {
                 .onChange(of: store.readings) { _ in
                     WatchLink.shared.send(store.readings)
                     saveShareAndReloadWidget()
+                    if let r = store.latest { AlertEngine.shared.evaluate(value: r.value, at: r.date, settings: settings) }
                 }
                 .onChange(of: settings.sensorTypeRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
                 .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }

@@ -48,6 +48,17 @@ final class AppSettings: ObservableObject {
     @Published var highSound: String { didSet { d.set(highSound, forKey: "highSound") } }
     @Published var urgentHighStyle: String { didSet { d.set(urgentHighStyle, forKey: "urgentHighStyle") } }
     @Published var urgentHighSound: String { didSet { d.set(urgentHighSound, forKey: "urgentHighSound") } }
+
+    // Per-alert "For More Than" (sustained minutes before it fires) and "Repeat"
+    // (snooze minutes after it fires). 0 For = fires immediately; 0 Repeat = fires once.
+    @Published var urgentLowFor: Int { didSet { d.set(urgentLowFor, forKey: "urgentLowFor") } }
+    @Published var urgentLowRepeat: Int { didSet { d.set(urgentLowRepeat, forKey: "urgentLowRepeat") } }
+    @Published var lowFor: Int { didSet { d.set(lowFor, forKey: "lowFor") } }
+    @Published var lowRepeat: Int { didSet { d.set(lowRepeat, forKey: "lowRepeat") } }
+    @Published var highFor: Int { didSet { d.set(highFor, forKey: "highFor") } }
+    @Published var highRepeat: Int { didSet { d.set(highRepeat, forKey: "highRepeat") } }
+    @Published var urgentHighFor: Int { didSet { d.set(urgentHighFor, forKey: "urgentHighFor") } }
+    @Published var urgentHighRepeat: Int { didSet { d.set(urgentHighRepeat, forKey: "urgentHighRepeat") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
     @Published var nightscoutToken: String { didSet { d.set(nightscoutToken, forKey: "nightscoutToken") } }
@@ -86,6 +97,14 @@ final class AppSettings: ObservableObject {
         highSound = d.object(forKey: "highSound") as? String ?? "High Alert"
         urgentHighStyle = d.object(forKey: "urgentHighStyle") as? String ?? "sound"
         urgentHighSound = d.object(forKey: "urgentHighSound") as? String ?? "High Alert"
+        urgentLowFor = d.object(forKey: "urgentLowFor") as? Int ?? 0
+        urgentLowRepeat = d.object(forKey: "urgentLowRepeat") as? Int ?? 30
+        lowFor = d.object(forKey: "lowFor") as? Int ?? 15
+        lowRepeat = d.object(forKey: "lowRepeat") as? Int ?? 30
+        highFor = d.object(forKey: "highFor") as? Int ?? 15
+        highRepeat = d.object(forKey: "highRepeat") as? Int ?? 60
+        urgentHighFor = d.object(forKey: "urgentHighFor") as? Int ?? 0
+        urgentHighRepeat = d.object(forKey: "urgentHighRepeat") as? Int ?? 30
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
