@@ -57,7 +57,7 @@ struct WatchTrendGraph: View {
                     ctx.stroke(nl, with: .color(nowLine), lineWidth: 1)
 
                     // Shrink dots on wider windows so they stop merging.
-                    let d: CGFloat = hours <= 1 ? 4.2 : (hours <= 3 ? 3.0 : (hours <= 6 ? 2.2 : (hours <= 12 ? 1.7 : 1.3)))
+                    let d: CGFloat = hours <= 1 ? 4.2 : (hours <= 3 ? 2.4 : (hours <= 6 ? 2.0 : (hours <= 12 ? 1.6 : 1.3)))
                     for r in readings {
                         let rect = CGRect(x: x(r.date) - d/2, y: y(Double(r.value)) - d/2, width: d, height: d)
                         ctx.fill(Path(ellipseIn: rect), with: .color(dots))
@@ -70,16 +70,19 @@ struct WatchTrendGraph: View {
                     .padding(.leading, 4)
                     .padding(.top, 2)
 
-                // Labels sit in the future gap, lifted just above their lines so the
-                // line doesn't cut through the digits.
+                // Labels sit in the future gap, both right-aligned to the same edge
+                // and resting just above their lines.
                 let highFrac = (1 - (Double(settings.high) - yMin) / (yMax - yMin))
                 let lowFrac = (1 - (Double(settings.low) - yMin) / (yMax - yMin))
+                let edge = w - 3
+                let hW = CGFloat("\(settings.high)".count) * 6.2
+                let lW = CGFloat("\(settings.low)".count) * 6.2
                 Text("\(settings.high)")
                     .font(.system(size: 10)).foregroundColor(axisText)
-                    .position(x: w - 13, y: CGFloat(highFrac) * h - 8)
+                    .position(x: edge - hW / 2, y: CGFloat(highFrac) * h - 4)
                 Text("\(settings.low)")
                     .font(.system(size: 10)).foregroundColor(axisText)
-                    .position(x: w - 11, y: CGFloat(lowFrac) * h - 8)
+                    .position(x: edge - lW / 2, y: CGFloat(lowFrac) * h - 4)
             }
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }

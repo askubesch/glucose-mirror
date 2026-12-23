@@ -23,7 +23,7 @@ struct WatchRootView: View {
 
     var body: some View {
         GeometryReader { geo in
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
                 // Compact top cluster: no blank lines between the clock, the label,
                 // the number and mg/dL. Negative spacing cancels the font's leading.
                 VStack(alignment: .leading, spacing: -4) {
@@ -33,11 +33,11 @@ struct WatchRootView: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
 
                     if let r = store.latest {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        HStack(alignment: .center, spacing: 6) {
                             Text("\(r.value)")
                                 .font(.system(size: 38, weight: .medium))
                             trendArrow(r.trend)
-                                .font(.system(size: 22, weight: .medium))
+                                .font(.system(size: 30, weight: .medium))
                         }
                         .foregroundColor(numberColor(r.value))
                         Text("mg/dL")
