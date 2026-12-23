@@ -19,6 +19,13 @@ targets:
     dependencies:
       - target: GlucoseMirrorWatch
         embed: true
+      - target: GlucoseMirrorWidget
+        embed: true
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.kubesch.glucosemirror
     info:
       path: App/Info.plist
       properties:
@@ -104,6 +111,30 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.kubesch.glucosemirror.watchkitapp.glucocomp
         GENERATE_INFOPLIST_FILE: "NO"
         TARGETED_DEVICE_FAMILY: "4"
+
+  GlucoseMirrorWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: App/Models
+      - path: App/Sources/GlucoseShare.swift
+      - path: Widget
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Gluco
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.kubesch.glucosemirror
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kubesch.glucosemirror.widget
+        GENERATE_INFOPLIST_FILE: "NO"
+        TARGETED_DEVICE_FAMILY: "1"
 
 schemes:
   GlucoseMirror:

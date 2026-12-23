@@ -1,0 +1,192 @@
+import WidgetKit
+import SwiftUI
+
+// MARK: - Timeline
+
+struct GlucoseWidgetEntry: TimelineEntry {
+    let date: Date
+    let value: Int?
+    let trend: TrendDirection
+    let readings: [GlucoseReading]
+    let low: Int
+    let high: Int
+    let urgentLow: Int
+    let urgentHigh: Int
+}
+
+struct GlucoseWidgetProvider: TimelineProvider {
+    func placeholder(in context: Context) -> GlucoseWidgetEntry { Self.demo }
+    func getSnapshot(in context: Context, completion: @escaping (GlucoseWidgetEntry) -> Void) {
+        completion(current())
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseWidgetEntry>) -> Void) {
+        // Refresh fairly often; the app also nudges it whenever a new reading lands.
+        completion(Timeline(entries: [current()], policy: .after(Date().addingTimeInterval(600))))
+    }
+
+    private func current() -> GlucoseWidgetEntry {
+        let t = GlucoseShare.thresholds()
+        let readings = GlucoseShare.loadReadings()
+        if let r = GlucoseShare.load() {
+            return GlucoseWidgetEntry(date: r.date, value: r.value, trend: r.trend, readings: readings,
+                                      low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh)
+        }
+        return GlucoseWidgetEntry(date: Date(), value: nil, trend: .none, readings: readings,
+                                  low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh)
+    }
+
+    static var demo: GlucoseWidgetEntry {
+        var rs: [GlucoseReading] = []
+        let now = Date()
+        for i in 0..<36 {
+            let v = 150 + Int(30 * sin(Double(i) / 5))
+            rs.append(GlucoseReading(value: v, date: now.addingTimeInterval(Double(i - 36) * 300), trend: .flat))
+        }
+        return GlucoseWidgetEntry(date: now, value: 125, trend: .flat, readings: rs,
+                                  low: 70, high: 180, urgentLow: 55, urgentHigh: 230)
+    }
+}
+
+// MARK: - Colored graph (iPhone widgets render in full color, so this matches the app)
+
+struct WidgetGraph: View {
+    let entry: GlucoseWidgetEntry
+    var hours: Double = 3
+
+    private let yMin = 40.0
+    private var yMax: Double { 300 }
+
+    private let olive    = Color(red: 0.22, green: 0.19, blue: 0.04)
+    private let inRange  = Color(white: 0.12)
+    private let lowBand  = Color(red: 0.26, green: 0.03, blue: 0.03)
+    private let highLine = Color(red: 1.00, green: 0.85, blue: 0.00)
+    private let lowLine  = Color(red: 1.00, green: 0.20, blue: 0.20)
+    private let dots     = Color(white: 0.92)
+    private let nowLine  = Color(white: 0.45)
+    private let axisText = Color(white: 0.92)
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let plotW = w * 0.86
+            ZStack(alignment: .topLeading) {
+                Canvas { ctx, size in
+                    func y(_ v: Double) -> CGFloat {
+                        let c = min(yMax, max(yMin, v))
+                        return h - CGFloat((c - yMin) / (yMax - yMin)) * h
+                    }
+                    func x(_ d: Date) -> CGFloat {
+                        let span = hours * 3600
+                        let start = entry.date.addingTimeInterval(-span)
+                        return CGFloat(min(1, max(0, d.timeIntervalSince(start) / span))) * plotW
+                    }
+                    let hY = y(Double(entry.high)), lY = y(Double(entry.low))
+                    ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: hY)), with: .color(olive))
+                    ctx.fill(Path(CGRect(x: 0, y: hY, width: w, height: lY - hY)), with: .color(inRange))
+                    ctx.fill(Path(CGRect(x: 0, y: lY, width: w, height: h - lY)), with: .color(lowBand))
+
+                    var hl = Path(); hl.move(to: CGPoint(x: 0, y: hY)); hl.addLine(to: CGPoint(x: w, y: hY))
+                    ctx.stroke(hl, with: .color(highLine), lineWidth: 1.6)
+                    var ll = Path(); ll.move(to: CGPoint(x: 0, y: lY)); ll.addLine(to: CGPoint(x: w, y: lY))
+                    ctx.stroke(ll, with: .color(lowLine), lineWidth: 1.6)
+
+                    var nl = Path(); nl.move(to: CGPoint(x: plotW, y: 0)); nl.addLine(to: CGPoint(x: plotW, y: h))
+                    ctx.stroke(nl, with: .color(nowLine), lineWidth: 0.6)
+
+                    let cutoff = entry.date.addingTimeInterval(-hours * 3600)
+                    let d: CGFloat = 2.6
+                    for r in entry.readings where r.date >= cutoff {
+                        let rect = CGRect(x: x(r.date) - d/2, y: y(Double(r.value)) - d/2, width: d, height: d)
+                        ctx.fill(Path(ellipseIn: rect), with: .color(dots))
+                    }
+                }
+                Text("\(Int(hours))HR")
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundColor(.white)
+                    .padding(.leading, 4).padding(.top, 2)
+
+                let highFrac = (1 - (Double(entry.high) - yMin) / (yMax - yMin))
+                let lowFrac = (1 - (Double(entry.low) - yMin) / (yMax - yMin))
+                let edge = w - 3
+                let hW = CGFloat("\(entry.high)".count) * 6.4
+                let lW = CGFloat("\(entry.low)".count) * 6.4
+                Text("\(entry.high)").font(.system(size: 11)).foregroundColor(axisText)
+                    .position(x: edge - hW / 2, y: CGFloat(highFrac) * h - 5)
+                Text("\(entry.low)").font(.system(size: 11)).foregroundColor(axisText)
+                    .position(x: edge - lW / 2, y: CGFloat(lowFrac) * h - 5)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+    }
+}
+
+// MARK: - Widget view
+
+struct GlucoseWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    var entry: GlucoseWidgetEntry
+
+    private var text: String { entry.value.map { "\($0)" } ?? "---" }
+
+    private func numberColor(_ v: Int?) -> Color {
+        guard let v = v else { return .white }
+        if v >= entry.high { return Color(red: 0.98, green: 0.82, blue: 0.10) }
+        if v <= entry.low { return Color(red: 0.95, green: 0.26, blue: 0.26) }
+        return .white
+    }
+
+    @ViewBuilder private func arrow(_ t: TrendDirection) -> some View {
+        switch t {
+        case .doubleUp: HStack(spacing: -5) { Image(systemName: "arrow.up"); Image(systemName: "arrow.up") }
+        case .singleUp: Image(systemName: "arrow.up")
+        case .fortyFiveUp: Image(systemName: "arrow.up.right")
+        case .flat: Image(systemName: "arrow.right")
+        case .fortyFiveDown: Image(systemName: "arrow.down.right")
+        case .singleDown: Image(systemName: "arrow.down")
+        case .doubleDown: HStack(spacing: -5) { Image(systemName: "arrow.down"); Image(systemName: "arrow.down") }
+        case .none: EmptyView()
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Spacer(minLength: 0)
+            Text(text).font(.system(size: 34, weight: .regular))
+            arrow(entry.trend).font(.system(size: 24, weight: .regular))
+        }
+        .foregroundColor(numberColor(entry.value))
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            header
+            WidgetGraph(entry: entry)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(family == .systemSmall ? 8 : 12)
+        .widgetBackground(Color.black)
+    }
+}
+
+// Background that adopts the containerBackground API on iOS 17+.
+extension View {
+    @ViewBuilder func widgetBackground(_ color: Color) -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            self.containerBackground(color, for: .widget)
+        } else {
+            self.background(color)
+        }
+    }
+}
+
+@main
+struct GlucoseWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "GlucoseWidget", provider: GlucoseWidgetProvider()) { entry in
+            GlucoseWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Gluco")
+        .description("Your glucose and 3-hour trend, like the Dexcom G6 widget.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}

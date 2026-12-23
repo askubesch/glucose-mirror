@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct GlucoseMirrorApp: App {
@@ -26,7 +27,10 @@ struct GlucoseMirrorApp: App {
                                                    urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
                     WatchLink.shared.setSensor(settings.displaySensor.rawValue)
                 }
-                .onChange(of: store.readings) { _ in WatchLink.shared.send(store.readings) }
+                .onChange(of: store.readings) { _ in
+                    WatchLink.shared.send(store.readings)
+                    saveShareAndReloadWidget()
+                }
                 .onChange(of: settings.sensorTypeRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
                 .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
                 .onChange(of: settings.transmitterID) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
@@ -47,5 +51,15 @@ struct GlucoseMirrorApp: App {
     private func pushThresholds() {
         WatchLink.shared.setThresholds(low: settings.low, high: settings.high,
                                        urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
+        saveShareAndReloadWidget()
+    }
+
+    /// Mirror the latest readings and thresholds into the App Group and refresh
+    /// the Home Screen widget.
+    private func saveShareAndReloadWidget() {
+        GlucoseShare.save(readings: store.readings,
+                          low: settings.low, high: settings.high,
+                          urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
