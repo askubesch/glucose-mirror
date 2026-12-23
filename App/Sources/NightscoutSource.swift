@@ -84,15 +84,21 @@ final class NightscoutSource: GlucoseSource {
 
     /// One-off fetch of up to `count` recent readings, for the Stats view.
     static func fetchHistory(base: String, token: String, count: Int,
+                             since: Date? = nil,
                              completion: @escaping ([GlucoseReading]) -> Void) {
         var b = base.trimmingCharacters(in: .whitespacesAndNewlines)
         if b.hasSuffix("/") { b.removeLast() }
         let t = token.trimmingCharacters(in: .whitespacesAndNewlines)
         var s = "\(b)/api/v1/entries/sgv.json?count=\(count)"
+        // Bound by date so the server returns the whole span, not just its default page.
+        if let since = since {
+            let ms = Int(since.timeIntervalSince1970 * 1000)
+            s += "&find[date][$gte]=\(ms)"
+        }
         if !t.isEmpty { s += "&token=\(t)" }
         guard let u = URL(string: s) else { completion([]); return }
         var req = URLRequest(url: u)
-        req.timeoutInterval = 30
+        req.timeoutInterval = 60
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         URLSession.shared.dataTask(with: req) { data, _, _ in
             guard let data = data,

@@ -249,9 +249,11 @@ struct StatsView: View {
             return
         }
         loading = true
-        // fetch two windows' worth so we can compute the prior-period change
+        // Fetch two windows' worth (current + prior, for the delta), bounded by date
+        // so Nightscout returns the full span even for 60 and 90 day windows.
+        let since = Date().addingTimeInterval(-Double(days) * 2 * 86400)
         NightscoutSource.fetchHistory(base: url, token: settings.nightscoutToken,
-                                      count: days * 288 * 2) { r in
+                                      count: days * 288 * 2 + 288, since: since) { r in
             readings = r
             loading = false
         }
