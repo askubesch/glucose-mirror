@@ -35,14 +35,14 @@ struct WatchRootView: View {
                     if let r = store.latest {
                         HStack(alignment: .center, spacing: 6) {
                             Text("\(r.value)")
-                                .font(.system(size: 38, weight: .medium))
+                                .font(.system(size: 38, weight: .regular))
                             trendArrow(r.trend)
-                                .font(.system(size: 30, weight: .medium))
+                                .font(.system(size: 30, weight: .regular))
                         }
                         .foregroundColor(numberColor(r.value))
                         Text("mg/dL")
-                            .font(.system(size: 12))
-                            .foregroundColor(label)
+                            .font(.system(size: 11))
+                            .foregroundColor(.white)
                     } else {
                         Text("---")
                             .font(.system(size: 38, weight: .medium))

@@ -12,14 +12,14 @@ struct WatchTrendGraph: View {
 
     private let yMin: Double = 40
 
-    private let olive   = Color(red: 0.30, green: 0.26, blue: 0.06)
+    private let olive   = Color(red: 0.22, green: 0.19, blue: 0.04)
     private let inRange = Color(white: 0.12)
-    private let lowRed  = Color(red: 0.22, green: 0.03, blue: 0.03)
-    private let highLine = Color(red: 0.98, green: 0.82, blue: 0.10)
-    private let lowLine  = Color(red: 0.90, green: 0.22, blue: 0.22)
+    private let lowRed  = Color(red: 0.40, green: 0.05, blue: 0.05)
+    private let highLine = Color(red: 1.00, green: 0.85, blue: 0.00)
+    private let lowLine  = Color(red: 1.00, green: 0.20, blue: 0.20)
     private let dots     = Color.white
-    private let nowLine  = Color(white: 0.45)
-    private let axisText = Color(white: 0.70)
+    private let nowLine  = Color(white: 0.32)
+    private let axisText = Color(white: 0.92)
 
     var body: some View {
         GeometryReader { geo in
@@ -49,12 +49,12 @@ struct WatchTrendGraph: View {
                     ctx.fill(Path(CGRect(x: 0, y: lowY, width: w, height: h - lowY)), with: .color(lowRed))
 
                     var hl = Path(); hl.move(to: CGPoint(x: 0, y: highY)); hl.addLine(to: CGPoint(x: w, y: highY))
-                    ctx.stroke(hl, with: .color(highLine), lineWidth: 1)
+                    ctx.stroke(hl, with: .color(highLine), lineWidth: 1.8)
                     var ll = Path(); ll.move(to: CGPoint(x: 0, y: lowY)); ll.addLine(to: CGPoint(x: w, y: lowY))
-                    ctx.stroke(ll, with: .color(lowLine), lineWidth: 1)
+                    ctx.stroke(ll, with: .color(lowLine), lineWidth: 1.8)
 
                     var nl = Path(); nl.move(to: CGPoint(x: plotW, y: 0)); nl.addLine(to: CGPoint(x: plotW, y: h))
-                    ctx.stroke(nl, with: .color(nowLine), lineWidth: 1)
+                    ctx.stroke(nl, with: .color(nowLine), lineWidth: 0.5)
 
                     // Shrink dots on wider windows so they stop merging.
                     let d: CGFloat = hours <= 1 ? 4.2 : (hours <= 3 ? 2.4 : (hours <= 6 ? 2.0 : (hours <= 12 ? 1.6 : 1.3)))
@@ -65,7 +65,7 @@ struct WatchTrendGraph: View {
                 }
 
                 Text(scaleLabel)
-                    .font(.system(size: 10, weight: .regular))
+                    .font(.system(size: 9, weight: .regular))
                     .foregroundColor(Color(white: 0.92))
                     .padding(.leading, 4)
                     .padding(.top, 2)
