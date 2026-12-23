@@ -56,6 +56,8 @@ final class AppSettings: ObservableObject {
     @Published var shareOutsideUS: Bool { didSet { d.set(shareOutsideUS, forKey: "shareOutsideUS") } }
     @Published var shareUploadOn: Bool { didSet { d.set(shareUploadOn, forKey: "shareUploadOn") } }
     @Published var sharePullOn: Bool { didSet { d.set(sharePullOn, forKey: "sharePullOn") } }
+    /// Sensor name the watch shows ("G4"/"G6"/"G7"), pushed from the phone's active source.
+    @Published var sensorLabel: String = "G6"
     @Published var shareUploadSerial: String { didSet { d.set(shareUploadSerial, forKey: "shareUploadSerial") } }
 
     init() {

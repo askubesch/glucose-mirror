@@ -24,8 +24,12 @@ struct GlucoseMirrorApp: App {
                     WatchLink.shared.activate()
                     WatchLink.shared.setThresholds(low: settings.low, high: settings.high,
                                                    urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
+                    WatchLink.shared.setSensor(settings.displaySensor.rawValue)
                 }
                 .onChange(of: store.readings) { _ in WatchLink.shared.send(store.readings) }
+                .onChange(of: settings.sensorTypeRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
+                .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
+                .onChange(of: settings.transmitterID) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
                 .onChange(of: settings.low) { _ in pushThresholds() }
                 .onChange(of: settings.high) { _ in pushThresholds() }
                 .onChange(of: settings.urgentLow) { _ in pushThresholds() }

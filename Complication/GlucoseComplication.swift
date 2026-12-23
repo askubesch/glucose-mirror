@@ -141,11 +141,24 @@ struct GlucoseComplicationView: View {
     }
 }
 
+extension View {
+    /// watchOS 10+ requires widgets to adopt a container background or they
+    /// render the "Please adopt containerBackground" placeholder.
+    @ViewBuilder func widgetContainerBackground() -> some View {
+        if #available(watchOSApplicationExtension 10.0, *) {
+            self.containerBackground(for: .widget) { Color.clear }
+        } else {
+            self
+        }
+    }
+}
+
 @main
 struct GlucoseComplication: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "GlucoseComplication", provider: GlucoseProvider()) { entry in
             GlucoseComplicationView(entry: entry)
+                .widgetContainerBackground()
         }
         .configurationDisplayName("Glucose")
         .description("Your latest glucose and trend.")

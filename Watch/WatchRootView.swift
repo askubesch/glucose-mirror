@@ -24,9 +24,10 @@ struct WatchRootView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(alignment: .leading, spacing: 0) {
-                // Top cluster hugs the very top so the graph can own the bottom half.
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Dexcom \(settings.displaySensor.rawValue)")
+                // Compact top cluster: no blank lines between the clock, the label,
+                // the number and mg/dL. Negative spacing cancels the font's leading.
+                VStack(alignment: .leading, spacing: -4) {
+                    Text("Dexcom \(settings.sensorLabel)")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(label)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -36,7 +37,7 @@ struct WatchRootView: View {
                             Text("\(r.value)")
                                 .font(.system(size: 38, weight: .medium))
                             trendArrow(r.trend)
-                                .font(.system(size: 20, weight: .medium))
+                                .font(.system(size: 22, weight: .medium))
                         }
                         .foregroundColor(numberColor(r.value))
                         Text("mg/dL")
@@ -51,19 +52,18 @@ struct WatchRootView: View {
                             .foregroundColor(label)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                // Graph starts at the vertical midline and fills the bottom half.
+                // Graph fills everything below the cluster, pushing it up.
                 WatchTrendGraph(readings: store.readings(within: hours),
                                 hours: hours,
                                 now: store.now,
                                 settings: settings,
                                 scaleLabel: "\(Int(hours))HR")
-                    .frame(height: geo.size.height * 0.5)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .padding(.horizontal, 4)
-            .padding(.top, -4)
+            .padding(.top, -8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(Color.black.ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)

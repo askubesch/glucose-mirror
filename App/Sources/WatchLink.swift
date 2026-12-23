@@ -12,9 +12,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
     var onReadings: (([GlucoseReading]) -> Void)?
     /// Set on the watch to receive the phone's current thresholds (low, high, urgentLow, urgentHigh).
     var onThresholds: ((Int, Int, Int, Int) -> Void)?
+    /// Set on the watch to receive the active sensor label ("G4"/"G6"/"G7").
+    var onSensor: ((String) -> Void)?
 
     private var latest: [[String: Any]] = []
     private var thr: [String: Int] = [:]
+    private var sensor: String = ""
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -31,6 +34,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Phone: remember and push the current alarm thresholds to the watch.
     func setThresholds(low: Int, high: Int, urgentLow: Int, urgentHigh: Int) {
         thr = ["low": low, "high": high, "ul": urgentLow, "uh": urgentHigh]
+        pushContext()
+    }
+
+    /// Phone: remember and push the active sensor label to the watch.
+    func setSensor(_ label: String) {
+        sensor = label
         pushContext()
     }
 
@@ -51,6 +60,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         var ctx: [String: Any] = [:]
         if !latest.isEmpty { ctx["readings"] = latest }
         if !thr.isEmpty { ctx["thr"] = thr }
+        if !sensor.isEmpty { ctx["sns"] = sensor }
         guard !ctx.isEmpty else { return }
         try? WCSession.default.updateApplicationContext(ctx)
     }
@@ -60,6 +70,9 @@ final class WatchLink: NSObject, WCSessionDelegate {
         if let t = ctx["thr"] as? [String: Int],
            let low = t["low"], let high = t["high"], let ul = t["ul"], let uh = t["uh"] {
             DispatchQueue.main.async { self.onThresholds?(low, high, ul, uh) }
+        }
+        if let sns = ctx["sns"] as? String {
+            DispatchQueue.main.async { self.onSensor?(sns) }
         }
         guard let arr = ctx["readings"] as? [[String: Any]] else { return }
         let readings: [GlucoseReading] = arr.compactMap { e in
@@ -81,6 +94,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
                  replyHandler: @escaping ([String: Any]) -> Void) {
         var reply: [String: Any] = ["readings": latest]
         if !thr.isEmpty { reply["thr"] = thr }
+        if !sensor.isEmpty { reply["sns"] = sensor }
         replyHandler(reply)
     }
 
