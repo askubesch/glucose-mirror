@@ -60,7 +60,7 @@ struct WatchRootView: View {
                                 now: store.now,
                                 settings: settings,
                                 scaleLabel: "\(Int(hours))HR")
-                    .frame(maxWidth: .infinity, height: geo.size.height * 0.5)
+                    .frame(maxWidth: .infinity, maxHeight: geo.size.height * 0.5)
             }
             .padding(.horizontal, 4)
             .padding(.top, -4)
