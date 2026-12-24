@@ -19,6 +19,8 @@ struct TeardropView: View {
     // Outer teardrop is always gray, like the real G6; only the inner disc colors.
     private var teardropGray: Color { Color(red: 0.569, green: 0.569, blue: 0.584) }
     private var disc: Color { stale ? Theme.innerDisc(dark) : discColor }
+    // Ring and arrow are black in dark mode, white in light, like the real G6.
+    private var ink: Color { dark ? .black : .white }
 
     // Arrow native aspect (height / width) of the cropped assets.
     private var arrowAspect: CGFloat { trend.isDouble ? 176.0 / 168.0 : 196.0 / 108.0 }
@@ -40,11 +42,11 @@ struct TeardropView: View {
             // always renders. Seated in the tail, rotated with the tail.
             if trend != .none {
                 ArrowGlyph(double: trend.isDouble)
-                    .fill(Color.white)
+                    .fill(ink)
                     .overlay(
                         ArrowGlyph(double: trend.isDouble)
-                            .stroke(Color.white, style: StrokeStyle(lineWidth: arrowAlong * 0.15,
-                                                                    lineCap: .round, lineJoin: .round))
+                            .stroke(ink, style: StrokeStyle(lineWidth: arrowAlong * 0.15,
+                                                            lineCap: .round, lineJoin: .round))
                     )
                     .frame(width: arrowAlong, height: arrowAlong * arrowAspect)
                     .rotationEffect(.degrees(trend.pointerAngle))
@@ -52,9 +54,9 @@ struct TeardropView: View {
                             y: arrowCenter * CGFloat(sin(angle)))
             }
 
-            // Thin true-white ring, then the light-grey inner disc.
+            // Ring (black in dark mode), then the colored inner disc.
             Circle()
-                .fill(Color.white)
+                .fill(ink)
                 .frame(width: 2 * R * 0.855, height: 2 * R * 0.855)
             Circle()
                 .fill(disc)

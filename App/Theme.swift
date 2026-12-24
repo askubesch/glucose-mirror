@@ -42,11 +42,12 @@ enum Theme {
         }
     }
 
-    // Number color that stays readable on that disc.
+    // Number color that stays readable on that disc. On a colored disc the number
+    // is black in dark mode, white in light, matching the real G6.
     static func teardropNumber(for value: Int, settings: AppSettings, dark: Bool) -> Color {
         switch range(for: value, settings: settings) {
         case .inRange: return dark ? .white : primaryText(false)
-        default:       return .white
+        default:       return dark ? .black : .white
         }
     }
 
