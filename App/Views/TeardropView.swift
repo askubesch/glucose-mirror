@@ -16,8 +16,8 @@ struct TeardropView: View {
 
     private let size: CGFloat = 196
     private var R: CGFloat { size * 0.35 }
-    // Outer teardrop is always gray, like the real G6; only the inner disc colors.
-    private var teardropGray: Color { Color(red: 0.569, green: 0.569, blue: 0.584) }
+    // Outer teardrop gray; darker in dark mode so it doesn't glare against black.
+    private var teardropGray: Color { dark ? Color(white: 0.38) : Color(red: 0.569, green: 0.569, blue: 0.584) }
     private var disc: Color { stale ? Theme.innerDisc(dark) : discColor }
     // Ring and arrow are black in dark mode, white in light, like the real G6.
     private var ink: Color { dark ? .black : .white }
@@ -68,7 +68,7 @@ struct TeardropView: View {
                     .foregroundColor(stale ? Theme.secondaryText(dark) : numberColor)
                 Text("mg/dL")
                     .font(.system(size: R * 0.185, weight: .medium))
-                    .foregroundColor(Color(white: dark ? 0.72 : 0.42))
+                    .foregroundColor((stale ? Theme.secondaryText(dark) : numberColor).opacity(0.6))
             }
         }
         .frame(width: size, height: size)
