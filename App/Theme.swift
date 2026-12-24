@@ -32,8 +32,12 @@ enum Theme {
              : Color(red: 0.95, green: 0.72, blue: 0.09)
     }
 
+    // Very high (at or above the urgent-high level) is red, like the real G6.
+    static let veryHighRed = Color(red: 0.90, green: 0.20, blue: 0.20)
+
     // The teardrop's INNER disc color by range (the outer teardrop stays gray).
     static func teardropDisc(for value: Int, settings: AppSettings, dark: Bool) -> Color {
+        if value >= settings.urgentHigh { return veryHighRed }
         switch range(for: value, settings: settings) {
         case .urgentLow: return veryLowRed
         case .low:       return lowRed
