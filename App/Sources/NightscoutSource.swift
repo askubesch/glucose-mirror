@@ -65,9 +65,10 @@ final class NightscoutSource: GlucoseSource {
             }
             readings.sort { $0.date > $1.date }   // newest first
             // If Nightscout didn't send a usable direction, derive the latest
-            // arrow from the slope of the last two readings, Dexcom-style.
+            // arrow from the rate of change over the last ~15 minutes, the way
+            // Dexcom smooths it, instead of one jumpy 5-minute step.
             if readings.count >= 2, readings[0].trend == .none {
-                let t = Self.computedTrend(latest: readings[0], previous: readings[1])
+                let t = Self.smoothedTrend(readings: readings)
                 readings[0] = GlucoseReading(value: readings[0].value,
                                              date: readings[0].date, trend: t)
             }
@@ -129,8 +130,23 @@ final class NightscoutSource: GlucoseSource {
         }
     }
 
-    /// Dexcom-style arrow from the rate of change (mg/dL per minute) between the
-    /// two most recent readings. Used when Nightscout sends no direction.
+    /// Dexcom-style arrow from the rate of change over the last ~15 minutes.
+    /// `readings` must be newest-first. Picks the reading nearest 15 min before
+    /// the latest (falling back to the oldest available within that window) so a
+    /// single noisy step doesn't swing the arrow, matching the Dexcom app.
+    static func smoothedTrend(readings: [GlucoseReading]) -> TrendDirection {
+        guard let latest = readings.first else { return .flat }
+        let target = latest.date.addingTimeInterval(-15 * 60)
+        // Among readings older than the latest, take the one closest to 15 min back.
+        let older = readings.dropFirst().filter { $0.date < latest.date }
+        guard let ref = older.min(by: {
+            abs($0.date.timeIntervalSince(target)) < abs($1.date.timeIntervalSince(target))
+        }) else { return .flat }
+        return computedTrend(latest: latest, previous: ref)
+    }
+
+    /// Dexcom-style arrow from the rate of change (mg/dL per minute) between two
+    /// readings.
     static func computedTrend(latest: GlucoseReading, previous: GlucoseReading) -> TrendDirection {
         let mins = latest.date.timeIntervalSince(previous.date) / 60.0
         guard mins > 0.5 else { return .flat }
