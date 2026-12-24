@@ -62,6 +62,7 @@ final class AppSettings: ObservableObject {
     @Published var urgentHighRepeat: Int { didSet { d.set(urgentHighRepeat, forKey: "urgentHighRepeat") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var greenInRange: Bool { didSet { d.set(greenInRange, forKey: "greenInRange") } }
+    @Published var greenInRangeLight: Bool { didSet { d.set(greenInRangeLight, forKey: "greenInRangeLight") } }
     @Published var nightscoutURL: String { didSet { d.set(nightscoutURL, forKey: "nightscoutURL") } }
     @Published var nightscoutToken: String { didSet { d.set(nightscoutToken, forKey: "nightscoutToken") } }
     @Published var shareUsername: String { didSet { d.set(shareUsername, forKey: "shareUsername") } }
@@ -110,6 +111,7 @@ final class AppSettings: ObservableObject {
         urgentHighRepeat = d.object(forKey: "urgentHighRepeat") as? Int ?? 30
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         greenInRange = d.object(forKey: "greenInRange") as? Bool ?? false
+        greenInRangeLight = d.object(forKey: "greenInRangeLight") as? Bool ?? false
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
         shareUsername = d.object(forKey: "shareUsername") as? String ?? ""

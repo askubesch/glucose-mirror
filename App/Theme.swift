@@ -42,7 +42,7 @@ enum Theme {
         case .urgentLow: return veryLowRed
         case .low:       return lowRed
         case .high:      return highYellow(dark)
-        case .inRange:   return (dark && settings.greenInRange)
+        case .inRange:   return ((dark && settings.greenInRange) || (!dark && settings.greenInRangeLight))
                                 ? Color(red: 0.26, green: 0.70, blue: 0.30)   // green in-range circle
                                 : innerDisc(dark)
         }
@@ -52,8 +52,10 @@ enum Theme {
     // is black in dark mode, white in light, matching the real G6.
     static func teardropNumber(for value: Int, settings: AppSettings, dark: Bool) -> Color {
         switch range(for: value, settings: settings) {
-        case .inRange: return (dark && settings.greenInRange) ? .black
-                              : (dark ? .white : primaryText(false))
+        case .inRange:
+            if dark && settings.greenInRange { return .black }
+            if !dark && settings.greenInRangeLight { return .white }
+            return dark ? .white : primaryText(false)
         default:       return dark ? .black : .white
         }
     }
