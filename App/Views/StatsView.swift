@@ -209,11 +209,22 @@ struct StatsView: View {
         ].filter { $0.0 > 0 }
         let h: CGFloat = 116
         let gap: Color = dark ? .black : cardBG
+        let gapH: CGFloat = 2
+        let n = segs.count
+        let availH = h - CGFloat(max(0, n - 1)) * gapH
+        let minSeg: CGFloat = 4
+        // Proportional heights with a visible floor, then trim any overflow from
+        // the biggest segment so all five regions fit without clipping.
+        var heights = segs.map { max(minSeg, CGFloat($0.0 / 100) * availH) }
+        let over = heights.reduce(0, +) - availH
+        if over > 0, let idx = heights.indices.max(by: { heights[$0] < heights[$1] }) {
+            heights[idx] = max(minSeg, heights[idx] - over)
+        }
         return VStack(spacing: 0) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, s in
-                Rectangle().fill(s.1).frame(height: max(4, CGFloat(s.0 / 100) * h))
-                if i < segs.count - 1 {
-                    Rectangle().fill(gap).frame(height: 3)   // separator between segments
+                Rectangle().fill(s.1).frame(height: heights[i])
+                if i < n - 1 {
+                    Rectangle().fill(gap).frame(height: gapH)   // separator between segments
                 }
             }
         }
