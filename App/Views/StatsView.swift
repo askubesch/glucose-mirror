@@ -14,11 +14,11 @@ struct StatsView: View {
     private let periods: [Int] = [1, 2, 3, 4, 5, 6, 7, 14, 30, 60, 90]
 
     // In range green; slightly high / low yellow; very high / very low red.
-    private let cVeryHigh = Color(red: 0.95, green: 0.55, blue: 0.10)   // orange
+    private let cVeryHigh = Color(red: 0.88, green: 0.19, blue: 0.19)   // red (top)
     private let cHigh = Color(red: 0.97, green: 0.80, blue: 0.18)       // yellow
     private let cInRange = Color(red: 0.30, green: 0.75, blue: 0.30)    // green
-    private let cLow = Color(red: 0.96, green: 0.19, blue: 0.19)        // red
-    private let cVeryLow = Color(red: 0.74, green: 0.03, blue: 0.08)    // deeper red
+    private let cLow = Color(red: 0.95, green: 0.47, blue: 0.47)        // light red
+    private let cVeryLow = Color(red: 0.66, green: 0.03, blue: 0.07)    // dark red
 
     private var dark: Bool { settings.darkMode }
     private var cardBG: Color { Color(white: dark ? 0.12 : 0.955) }
