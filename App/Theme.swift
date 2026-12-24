@@ -42,7 +42,9 @@ enum Theme {
         case .urgentLow: return veryLowRed
         case .low:       return lowRed
         case .high:      return highYellow(dark)
-        case .inRange:   return innerDisc(dark)
+        case .inRange:   return (dark && settings.greenInRange)
+                                ? Color(red: 0.26, green: 0.70, blue: 0.30)   // green in-range circle
+                                : innerDisc(dark)
         }
     }
 
