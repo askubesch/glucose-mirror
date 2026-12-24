@@ -52,7 +52,8 @@ enum Theme {
     // is black in dark mode, white in light, matching the real G6.
     static func teardropNumber(for value: Int, settings: AppSettings, dark: Bool) -> Color {
         switch range(for: value, settings: settings) {
-        case .inRange: return dark ? .white : primaryText(false)
+        case .inRange: return (dark && settings.greenInRange) ? .black
+                              : (dark ? .white : primaryText(false))
         default:       return dark ? .black : .white
         }
     }
