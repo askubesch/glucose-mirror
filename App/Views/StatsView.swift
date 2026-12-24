@@ -123,7 +123,7 @@ struct StatsView: View {
 
                 HStack(alignment: .center, spacing: 18) {
                     tirBar
-                    VStack(alignment: .leading, spacing: 9) {
+                    VStack(alignment: .leading, spacing: 2) {
                         tirRow("Very High", pct(.veryHigh), cVeryHigh, bold: false)
                         tirRow("High", pct(.high), cHigh, bold: false)
                         tirRow("In Range", pct(.inRange), cInRange, bold: true)
@@ -208,9 +208,13 @@ struct StatsView: View {
             (pct(.low), cLow), (pct(.veryLow), cVeryLow)
         ].filter { $0.0 > 0 }
         let h: CGFloat = 116
+        let gap: Color = dark ? .black : cardBG
         return VStack(spacing: 0) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, s in
                 Rectangle().fill(s.1).frame(height: max(4, CGFloat(s.0 / 100) * h))
+                if i < segs.count - 1 {
+                    Rectangle().fill(gap).frame(height: 3)   // separator between segments
+                }
             }
         }
         .frame(width: 58, height: h)
