@@ -107,17 +107,22 @@ struct GlucoseComplicationView: View {
             .foregroundColor(.white)
 
         case .accessoryCorner:
-            // Big number in the corner with a colored curved gauge along the bezel,
-            // like the G6. The gauge tint carries real color even though watchOS
-            // tints the number itself to the face color.
+            // Number + arrow stacked in the corner tip, with a colored curved
+            // gauge wrapping the bezel. The gauge arc is the one place a corner
+            // complication can show real color; watchOS forces the tip text to
+            // the face's own complication color on most faces.
             let frac = max(0, min(1, (Double(entry.value ?? entry.low) - 40) / (300 - 40)))
-            Text(text)
-                .font(.system(size: 24, weight: .regular))
-                .minimumScaleFactor(0.6)
-                .widgetLabel {
-                    Gauge(value: frac) { EmptyView() }
-                        .tint(color)
+            VStack(spacing: -2) {
+                Text(text).font(.system(size: 22, weight: .regular))
+                if entry.trend != .none {
+                    Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 11, weight: .regular))
                 }
+            }
+            .foregroundStyle(color)
+            .widgetLabel {
+                Gauge(value: frac) { Text(" ") }
+                    .tint(color)
+            }
 
         case .accessoryRectangular:
             // Colored graph fills the whole slot; number tucked top-left over it.
