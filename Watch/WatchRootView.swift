@@ -8,7 +8,7 @@ struct WatchRootView: View {
     @EnvironmentObject var store: GlucoseStore
     @EnvironmentObject var settings: AppSettings
 
-    @State private var hours: Double = 3
+    @State private var hours: Double = 1
     private let ranges: [Double] = [1, 3, 6, 12, 24]
 
     private let label = Color(white: 0.62)
