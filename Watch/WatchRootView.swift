@@ -9,7 +9,9 @@ struct WatchRootView: View {
     @EnvironmentObject var settings: AppSettings
 
     @State private var hours: Double = 1
+    @State private var revertWork: DispatchWorkItem?
     private let ranges: [Double] = [1, 3, 6, 12, 24]
+    private let revertDelay: TimeInterval = 20   // seconds a wider view stays before returning to 1HR
 
     private let label = Color(white: 0.62)
     private let high = Color(red: 0.98, green: 0.82, blue: 0.10)
@@ -77,10 +79,24 @@ struct WatchRootView: View {
     }
 
     private func cycle(widen: Bool) {
-        guard let i = ranges.firstIndex(of: hours) else { hours = 3; return }
+        guard let i = ranges.firstIndex(of: hours) else { hours = 1; return }
         let n = ranges.count
         let next = widen ? (i + 1) % n : (i - 1 + n) % n
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
+        scheduleRevert()
+    }
+
+    // After the user picks a wider view, hold it a little while, then slide back
+    // to the 1HR default. Each new selection restarts the timer; landing on 1HR
+    // just cancels it.
+    private func scheduleRevert() {
+        revertWork?.cancel()
+        guard hours != 1 else { return }
+        let work = DispatchWorkItem {
+            withAnimation(.easeInOut(duration: 0.3)) { hours = 1 }
+        }
+        revertWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + revertDelay, execute: work)
     }
 
     @ViewBuilder private func trendArrow(_ t: TrendDirection) -> some View {
