@@ -107,12 +107,16 @@ struct GlucoseComplicationView: View {
             .foregroundColor(.white)
 
         case .accessoryCorner:
-            // Number in the corner (range-colored), curved reading along the bezel.
+            // Big number in the corner with a colored curved gauge along the bezel,
+            // like the G6. The gauge tint carries real color even though watchOS
+            // tints the number itself to the face color.
+            let frac = max(0, min(1, (Double(entry.value ?? entry.low) - 40) / (300 - 40)))
             Text(text)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundColor(color)
+                .font(.system(size: 24, weight: .bold))
+                .minimumScaleFactor(0.6)
                 .widgetLabel {
-                    Text("\(text) mg/dL")
+                    Gauge(value: frac) { EmptyView() }
+                        .tint(color)
                 }
 
         case .accessoryRectangular:
