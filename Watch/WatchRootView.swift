@@ -11,7 +11,7 @@ struct WatchRootView: View {
     @State private var hours: Double = 1
     @State private var revertWork: DispatchWorkItem?
     private let ranges: [Double] = [1, 3, 6, 12, 24]
-    private let revertDelay: TimeInterval = 20   // seconds a wider view stays before returning to 1HR
+    private let revertDelay: TimeInterval = 3600   // a wider view stays an hour before returning to 1HR
 
     private let label = Color(white: 0.62)
     private let high = Color(red: 0.98, green: 0.82, blue: 0.10)
@@ -86,14 +86,15 @@ struct WatchRootView: View {
         scheduleRevert()
     }
 
-    // After the user picks a wider view, hold it a little while, then slide back
-    // to the 1HR default. Each new selection restarts the timer; landing on 1HR
-    // just cancels it.
+    // After the user leaves the 1HR view, hold the wider view for an hour, then
+    // slide back to the 1HR default. The timer is armed once on leaving 1HR and
+    // is NOT restarted by later swipes; returning to 1HR cancels it.
     private func scheduleRevert() {
-        revertWork?.cancel()
-        guard hours != 1 else { return }
+        if hours == 1 { revertWork?.cancel(); revertWork = nil; return }
+        guard revertWork == nil else { return }
         let work = DispatchWorkItem {
             withAnimation(.easeInOut(duration: 0.3)) { hours = 1 }
+            revertWork = nil
         }
         revertWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + revertDelay, execute: work)
