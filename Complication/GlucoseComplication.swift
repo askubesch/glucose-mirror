@@ -98,10 +98,10 @@ struct GlucoseComplicationView: View {
         switch family {
         case .accessoryCircular:
             VStack(spacing: -2) {
-                Text(text).font(.system(size: 18, weight: .bold))
+                Text(text).font(.system(size: 18, weight: .regular))
                     .minimumScaleFactor(0.5)
                 if entry.trend != .none {
-                    Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .bold))
+                    Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .regular))
                 }
             }
             .foregroundColor(.white)
@@ -112,7 +112,7 @@ struct GlucoseComplicationView: View {
             // tints the number itself to the face color.
             let frac = max(0, min(1, (Double(entry.value ?? entry.low) - 40) / (300 - 40)))
             Text(text)
-                .font(.system(size: 24, weight: .bold))
+                .font(.system(size: 24, weight: .regular))
                 .minimumScaleFactor(0.6)
                 .widgetLabel {
                     Gauge(value: frac) { EmptyView() }
@@ -125,9 +125,9 @@ struct GlucoseComplicationView: View {
                 MiniGraph(entry: entry)
                     .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 HStack(spacing: 2) {
-                    Text(text).font(.system(size: 14, weight: .bold))
+                    Text(text).font(.system(size: 14, weight: .regular))
                     if entry.trend != .none {
-                        Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .bold))
+                        Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .regular))
                     }
                 }
                 .foregroundColor(.white)
