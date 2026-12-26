@@ -148,22 +148,26 @@ struct GlucoseWidgetView: View {
         }
     }
 
+    private var numberSize: CGFloat { family == .systemSmall ? 24 : 28 }
+
     private var header: some View {
         HStack(alignment: .center, spacing: 6) {
             Spacer(minLength: 0)
-            Text(text).font(.system(size: 34, weight: .regular))
-            arrow(entry.trend).font(.system(size: 24, weight: .regular))
+            Text(text).font(.system(size: numberSize, weight: .regular))
+            arrow(entry.trend).font(.system(size: numberSize * 0.72, weight: .regular))
         }
         .foregroundColor(numberColor(entry.value))
     }
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             header
             WidgetGraph(entry: entry)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(family == .systemSmall ? 8 : 12)
+        .padding(.top, 2)
+        .padding(.horizontal, family == .systemSmall ? 8 : 10)
+        .padding(.bottom, family == .systemSmall ? 6 : 8)
         .widgetBackground(Color.black)
     }
 }
