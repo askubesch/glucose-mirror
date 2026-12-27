@@ -46,4 +46,8 @@ enum GlucoseShare {
         return (d.integer(forKey: "low"), d.integer(forKey: "high"),
                 d.integer(forKey: "urgentLow"), d.integer(forKey: "urgentHigh"))
     }
+
+    /// The selected sensor label (G4 / G6 / G7), shown on the widgets.
+    static func setSensorLabel(_ s: String) { defaults?.set(s, forKey: "sensorLabel") }
+    static func sensorLabel() -> String { defaults?.string(forKey: "sensorLabel") ?? "" }
 }

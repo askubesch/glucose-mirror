@@ -74,6 +74,7 @@ struct GlucoseMirrorApp: App {
         GlucoseShare.save(readings: store.readings,
                           low: settings.low, high: settings.high,
                           urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
+        GlucoseShare.setSensorLabel(settings.displaySensor.rawValue)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

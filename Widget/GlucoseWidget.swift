@@ -12,6 +12,7 @@ struct GlucoseWidgetEntry: TimelineEntry {
     let high: Int
     let urgentLow: Int
     let urgentHigh: Int
+    var model: String = ""
 }
 
 struct GlucoseWidgetProvider: TimelineProvider {
@@ -27,12 +28,15 @@ struct GlucoseWidgetProvider: TimelineProvider {
     private func current() -> GlucoseWidgetEntry {
         let t = GlucoseShare.thresholds()
         let readings = GlucoseShare.loadReadings()
+        let model = GlucoseShare.sensorLabel()
         if let r = GlucoseShare.load() {
             return GlucoseWidgetEntry(date: r.date, value: r.value, trend: r.trend, readings: readings,
-                                      low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh)
+                                      low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
+                                      model: model)
         }
         return GlucoseWidgetEntry(date: Date(), value: nil, trend: .none, readings: readings,
-                                  low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh)
+                                  low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
+                                  model: model)
     }
 
     static var demo: GlucoseWidgetEntry {
@@ -43,7 +47,7 @@ struct GlucoseWidgetProvider: TimelineProvider {
             rs.append(GlucoseReading(value: v, date: now.addingTimeInterval(Double(i - 36) * 300), trend: .flat))
         }
         return GlucoseWidgetEntry(date: now, value: 125, trend: .flat, readings: rs,
-                                  low: 70, high: 180, urgentLow: 55, urgentHigh: 230)
+                                  low: 70, high: 180, urgentLow: 55, urgentHigh: 230, model: "G6")
     }
 }
 
@@ -152,13 +156,27 @@ struct GlucoseWidgetView: View {
 
     private var numberSize: CGFloat { family == .systemSmall ? 24 : 28 }
 
+    // "Dexcom G6" on the long widget, just "G6" on the small one; blank until the
+    // app has written which sensor is selected.
+    private var sensorLabel: String {
+        guard !entry.model.isEmpty else { return "" }
+        return family == .systemSmall ? entry.model : "Dexcom \(entry.model)"
+    }
+
     private var header: some View {
-        HStack(alignment: .center, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if !sensorLabel.isEmpty {
+                Text(sensorLabel)
+                    .font(.system(size: family == .systemSmall ? 11 : 13, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.8))
+            }
             Spacer(minLength: 0)
-            Text(text).font(.system(size: numberSize, weight: .regular))
-            arrow(entry.trend).font(.system(size: numberSize * 0.72, weight: .regular))
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(text).font(.system(size: numberSize, weight: .regular))
+                arrow(entry.trend).font(.system(size: numberSize * 0.72, weight: .regular))
+            }
+            .foregroundColor(numberColor(entry.value))
         }
-        .foregroundColor(numberColor(entry.value))
     }
 
     var body: some View {
