@@ -164,19 +164,30 @@ struct GlucoseWidgetView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        // .center (not .firstTextBaseline) so the glyphs sit in the true middle
+        // of the row instead of riding low on the font's baseline, which is what
+        // made the number look like it was hugging the graph with a gap above it.
+        HStack(alignment: .center, spacing: 6) {
             if !sensorLabel.isEmpty {
                 Text(sensorLabel)
                     .font(.system(size: family == .systemSmall ? 11 : 13, weight: .semibold))
                     .foregroundColor(.white.opacity(0.8))
             }
             Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
                 Text(text).font(.system(size: numberSize, weight: .regular))
                 arrow(entry.trend).font(.system(size: numberSize * 0.72, weight: .regular))
             }
             .foregroundColor(numberColor(entry.value))
         }
+        // Leading inset matches the trailing one so the sensor label clears the
+        // rounded top-left corner instead of looking clipped by it.
+        .padding(.leading, 10)
+        .padding(.trailing, 10)
+        // A fixed strip a bit taller than the number itself, centered within it,
+        // so there's even breathing room above and below instead of all the
+        // slack landing above the text.
+        .frame(height: numberSize * 1.3)
     }
 
     var body: some View {
@@ -184,10 +195,8 @@ struct GlucoseWidgetView: View {
         // so the graph and its labels don't look clipped. The medium (long) one
         // stays edge to edge, and the top stays tight on both.
         let small = family == .systemSmall
-        VStack(spacing: 1) {
+        VStack(spacing: 0) {
             header
-                .padding(.trailing, 10)
-                .padding(.top, 3)
             WidgetGraph(entry: entry)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, small ? 6 : 0)
