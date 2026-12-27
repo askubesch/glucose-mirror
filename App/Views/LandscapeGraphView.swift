@@ -66,10 +66,22 @@ struct LandscapeGraphView: View {
                        settings: settings,
                        dark: dark)
 
-            Text("pull down to close")
-                .font(.system(size: 13))
-                .foregroundColor(Theme.secondaryText(dark))
-                .padding(.bottom, 2)
+            HStack(spacing: 14) {
+                if let r = store.latest {
+                    TeardropView(value: r.value,
+                                 trend: r.trend,
+                                 discColor: Theme.teardropDisc(for: r.value, settings: settings, dark: dark),
+                                 numberColor: Theme.teardropNumber(for: r.value, settings: settings, dark: dark),
+                                 stale: store.isStale,
+                                 dark: dark)
+                        .scaleEffect(0.34)
+                        .frame(width: 196 * 0.34, height: 196 * 0.34)
+                }
+                Text("pull down to close")
+                    .font(.system(size: 13))
+                    .foregroundColor(Theme.secondaryText(dark))
+            }
+            .padding(.bottom, 2)
         }
         .padding(22)
     }

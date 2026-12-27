@@ -119,7 +119,7 @@ final class AppSettings: ObservableObject {
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         greenInRange = d.object(forKey: "greenInRange") as? Bool ?? false
         greenInRangeLight = d.object(forKey: "greenInRangeLight") as? Bool ?? false
-        teardropNumberWhiteLight = d.object(forKey: "teardropNumberWhiteLight") as? Bool ?? false
+        teardropNumberWhiteLight = d.object(forKey: "teardropNumberWhiteLight") as? Bool ?? true
         nightscoutURL = d.object(forKey: "nightscoutURL") as? String ?? ""
         nightscoutToken = d.object(forKey: "nightscoutToken") as? String ?? ""
         shareUsername = d.object(forKey: "shareUsername") as? String ?? ""
