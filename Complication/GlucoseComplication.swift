@@ -135,22 +135,12 @@ struct GlucoseComplicationView: View {
             }
 
         case .accessoryRectangular:
-            // Colored graph fills the whole slot; number tucked top-left over it.
-            ZStack(alignment: .topLeading) {
-                MiniGraph(entry: entry)
-                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                HStack(spacing: 2) {
-                    Text(text).font(.system(size: 14, weight: .regular))
-                    if entry.trend != .none {
-                        Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .regular))
-                    }
-                }
-                .foregroundStyle(rangeColor(entry.value, entry))
-                .shadow(color: .black.opacity(0.8), radius: 1)
-                .padding(.leading, 3)
-                .padding(.top, 1)
-            }
-            .fullColorComplication()
+            // Graph only, filling the whole slot. The number and arrow are left
+            // to the corner complication so the dots are never hidden under them;
+            // pair this with the corner slot to see graph + number + arrow.
+            MiniGraph(entry: entry)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .fullColorComplication()
 
         case .accessoryInline:
             if entry.trend != .none {
