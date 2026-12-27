@@ -114,6 +114,7 @@ struct GlucoseComplicationView: View {
                 }
                 .foregroundStyle(color)
             }
+            .fullColorComplication()
 
         case .accessoryCorner:
             // Number + arrow stacked in the corner tip, with a colored curved
@@ -149,6 +150,7 @@ struct GlucoseComplicationView: View {
                 .padding(.leading, 3)
                 .padding(.top, 1)
             }
+            .fullColorComplication()
 
         case .accessoryInline:
             if entry.trend != .none {
@@ -164,6 +166,17 @@ struct GlucoseComplicationView: View {
 }
 
 extension View {
+    /// Best effort to keep the range colors on a face that would otherwise tint
+    /// third-party complications to its accent color. Only has an effect on
+    /// watchOS 11+; a no-op (but still full color where the face allows) below.
+    @ViewBuilder func fullColorComplication() -> some View {
+        if #available(watchOSApplicationExtension 11.0, *) {
+            self.widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
+        }
+    }
+
     /// watchOS 10+ requires widgets to adopt a container background or they
     /// render the "Please adopt containerBackground" placeholder.
     @ViewBuilder func widgetContainerBackground() -> some View {
