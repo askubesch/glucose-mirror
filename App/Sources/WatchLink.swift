@@ -16,11 +16,14 @@ final class WatchLink: NSObject, WCSessionDelegate {
     var onSensor: ((String) -> Void)?
     /// Set on the watch to receive the watch-specific graph height.
     var onGraphHeight: ((Int) -> Void)?
+    /// Set on the watch to receive the default time-scale (in hours) to open on.
+    var onDefaultView: ((Int) -> Void)?
 
     private var latest: [[String: Any]] = []
     private var thr: [String: Int] = [:]
     private var sensor: String = ""
     private var graphH: Int = 0
+    private var defaultView: Int = -1   // -1 unset; 0 = Last used; else hours (1/3/6/12/24)
 
     func activate() {
         guard WCSession.isSupported() else { return }
@@ -52,6 +55,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
         pushContext()
     }
 
+    /// Phone: remember and push the default watch time-scale (0 = last used).
+    func setDefaultView(_ hours: Int) {
+        defaultView = hours
+        pushContext()
+    }
+
     /// Watch: ask the phone for the current readings (needs both apps active).
     func requestLatest() {
         guard WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
@@ -71,6 +80,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         if !thr.isEmpty { ctx["thr"] = thr }
         if !sensor.isEmpty { ctx["sns"] = sensor }
         if graphH > 0 { ctx["gh"] = graphH }
+        if defaultView >= 0 { ctx["dv"] = defaultView }
         guard !ctx.isEmpty else { return }
         try? WCSession.default.updateApplicationContext(ctx)
     }
@@ -86,6 +96,9 @@ final class WatchLink: NSObject, WCSessionDelegate {
         }
         if let gh = ctx["gh"] as? Int {
             DispatchQueue.main.async { self.onGraphHeight?(gh) }
+        }
+        if let dv = ctx["dv"] as? Int {
+            DispatchQueue.main.async { self.onDefaultView?(dv) }
         }
         guard let arr = ctx["readings"] as? [[String: Any]] else { return }
         let readings: [GlucoseReading] = arr.compactMap { e in
@@ -109,6 +122,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         if !thr.isEmpty { reply["thr"] = thr }
         if !sensor.isEmpty { reply["sns"] = sensor }
         if graphH > 0 { reply["gh"] = graphH }
+        if defaultView >= 0 { reply["dv"] = defaultView }
         replyHandler(reply)
     }
 

@@ -18,6 +18,9 @@ struct GlucoseMirrorWatchApp: App {
                     WatchLink.shared.onGraphHeight = { [settings] h in
                         settings.watchGraphHeight = h
                     }
+                    WatchLink.shared.onDefaultView = { [settings] dv in
+                        settings.watchDefaultHours = dv
+                    }
                     WatchLink.shared.onThresholds = { [settings] low, high, ul, uh in
                         settings.low = low; settings.high = high
                         settings.urgentLow = ul; settings.urgentHigh = uh

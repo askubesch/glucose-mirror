@@ -69,6 +69,7 @@ struct WatchRootView: View {
         }
         .background(Color.black.ignoresSafeArea())
         .ignoresSafeArea(edges: .bottom)
+        .onAppear { hours = openingHours }
         .gesture(
             DragGesture(minimumDistance: 18)
                 .onEnded { v in
@@ -78,22 +79,33 @@ struct WatchRootView: View {
         )
     }
 
+    // The scale the app opens on: the chosen default, or the last one viewed
+    // when the default is set to "Last used" (watchDefaultHours == 0).
+    private var openingHours: Double {
+        settings.watchDefaultHours == 0 ? Double(settings.lastWatchHours)
+                                        : Double(settings.watchDefaultHours)
+    }
+
     private func cycle(widen: Bool) {
-        guard let i = ranges.firstIndex(of: hours) else { hours = 1; return }
+        guard let i = ranges.firstIndex(of: hours) else { hours = openingHours; return }
         let n = ranges.count
         let next = widen ? (i + 1) % n : (i - 1 + n) % n
         withAnimation(.easeInOut(duration: 0.2)) { hours = ranges[next] }
+        settings.lastWatchHours = Int(ranges[next])
         scheduleRevert()
     }
 
-    // After the user leaves the 1HR view, hold the wider view for an hour, then
-    // slide back to the 1HR default. The timer is armed once on leaving 1HR and
-    // is NOT restarted by later swipes; returning to 1HR cancels it.
+    // With a fixed default, hold a changed view for an hour then slide back to
+    // that default; the timer is armed once on leaving it and is NOT restarted
+    // by later swipes. With "Last used" there is no revert.
     private func scheduleRevert() {
-        if hours == 1 { revertWork?.cancel(); revertWork = nil; return }
+        let target = Double(settings.watchDefaultHours)
+        if settings.watchDefaultHours == 0 { revertWork?.cancel(); revertWork = nil; return }
+        if hours == target { revertWork?.cancel(); revertWork = nil; return }
         guard revertWork == nil else { return }
         let work = DispatchWorkItem {
-            withAnimation(.easeInOut(duration: 0.3)) { hours = 1 }
+            withAnimation(.easeInOut(duration: 0.3)) { hours = target }
+            settings.lastWatchHours = Int(target)
             revertWork = nil
         }
         revertWork = work

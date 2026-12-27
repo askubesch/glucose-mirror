@@ -35,6 +35,14 @@ struct SettingsView: View {
                 Picker("Watch Graph Height", selection: $settings.watchGraphHeight) {
                     ForEach(graphHeights, id: \.self) { Text("\($0) mg/dL").tag($0) }
                 }
+                Picker("Default watch view", selection: $settings.watchDefaultHours) {
+                    Text("Last used").tag(0)
+                    Text("1 HR").tag(1)
+                    Text("3 HR").tag(3)
+                    Text("6 HR").tag(6)
+                    Text("12 HR").tag(12)
+                    Text("24 HR").tag(24)
+                }
             }
 
             Section {

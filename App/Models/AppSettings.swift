@@ -28,6 +28,10 @@ final class AppSettings: ObservableObject {
     @Published var urgentHigh: Int { didSet { d.set(urgentHigh, forKey: "urgentHigh") } }
     @Published var graphHeight: Int { didSet { d.set(graphHeight, forKey: "graphHeight") } }
     @Published var watchGraphHeight: Int { didSet { d.set(watchGraphHeight, forKey: "watchGraphHeight") } }
+    // Which time-scale the watch opens on: 0 = last used; else hours (1/3/6/12/24).
+    @Published var watchDefaultHours: Int { didSet { d.set(watchDefaultHours, forKey: "watchDefaultHours") } }
+    // Watch-side memory of the last time-scale the user viewed (used when default = Last).
+    @Published var lastWatchHours: Int { didSet { d.set(lastWatchHours, forKey: "lastWatchHours") } }
     @Published var sensorTypeRaw: String { didSet { d.set(sensorTypeRaw, forKey: "sensorTypeRaw") } }
     // What the sensor label reads when the data is coming from Nightscout.
     @Published var nightscoutSensorRaw: String { didSet { d.set(nightscoutSensorRaw, forKey: "nightscoutSensorRaw") } }
@@ -82,6 +86,8 @@ final class AppSettings: ObservableObject {
         urgentHigh = d.object(forKey: "urgentHigh") as? Int ?? 230
         graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
         watchGraphHeight = d.object(forKey: "watchGraphHeight") as? Int ?? 300
+        watchDefaultHours = d.object(forKey: "watchDefaultHours") as? Int ?? 1
+        lastWatchHours = d.object(forKey: "lastWatchHours") as? Int ?? 1
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         nightscoutSensorRaw = d.object(forKey: "nightscoutSensorRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""

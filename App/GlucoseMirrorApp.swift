@@ -36,8 +36,10 @@ struct GlucoseMirrorApp: App {
                                                    urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
                     WatchLink.shared.setSensor(settings.displaySensor.rawValue)
                     WatchLink.shared.setGraphHeight(settings.watchGraphHeight)
+                    WatchLink.shared.setDefaultView(settings.watchDefaultHours)
                 }
                 .onChange(of: settings.watchGraphHeight) { _ in WatchLink.shared.setGraphHeight(settings.watchGraphHeight) }
+                .onChange(of: settings.watchDefaultHours) { _ in WatchLink.shared.setDefaultView(settings.watchDefaultHours) }
                 .onChange(of: store.readings) { _ in
                     WatchLink.shared.send(store.readings)
                     saveShareAndReloadWidget()
