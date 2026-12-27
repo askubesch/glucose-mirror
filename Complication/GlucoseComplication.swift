@@ -166,15 +166,12 @@ struct GlucoseComplicationView: View {
 }
 
 extension View {
-    /// Best effort to keep the range colors on a face that would otherwise tint
-    /// third-party complications to its accent color. Only has an effect on
-    /// watchOS 11+; a no-op (but still full color where the face allows) below.
+    /// Kept as a no-op: the full-color accent API is not in this watchOS SDK,
+    /// so the range colors come from the .foregroundStyle / dot colors instead.
+    /// On faces that tint third-party complications to their accent color,
+    /// watchOS overrides these anyway; nothing here can force full color.
     @ViewBuilder func fullColorComplication() -> some View {
-        if #available(watchOSApplicationExtension 11.0, *) {
-            self.widgetAccentedRenderingMode(.fullColor)
-        } else {
-            self
-        }
+        self
     }
 
     /// watchOS 10+ requires widgets to adopt a container background or they
