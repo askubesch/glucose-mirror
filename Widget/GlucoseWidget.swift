@@ -97,7 +97,9 @@ struct WidgetGraph: View {
                     let d: CGFloat = 2.6
                     for r in entry.readings where r.date >= cutoff {
                         let rect = CGRect(x: x(r.date) - d/2, y: y(Double(r.value)) - d/2, width: d, height: d)
-                        ctx.fill(Path(ellipseIn: rect), with: .color(dots))
+                        let dc: Color = r.value > entry.high ? highLine
+                                      : (r.value < entry.low ? lowLine : dots)
+                        ctx.fill(Path(ellipseIn: rect), with: .color(dc))
                     }
                 }
                 Text("\(Int(hours))HR")
@@ -160,14 +162,13 @@ struct GlucoseWidgetView: View {
     }
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 1) {
             header
+                .padding(.trailing, 10)
+                .padding(.top, 3)
             WidgetGraph(entry: entry)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, 2)
-        .padding(.horizontal, family == .systemSmall ? 8 : 10)
-        .padding(.bottom, family == .systemSmall ? 6 : 8)
         .widgetBackground(Color.black)
     }
 }
@@ -192,5 +193,6 @@ struct GlucoseWidget: Widget {
         .configurationDisplayName("Gluco")
         .description("Your glucose and 3-hour trend, like the Dexcom G6 widget.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
