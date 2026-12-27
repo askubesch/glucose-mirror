@@ -29,6 +29,7 @@ struct SettingsView: View {
                 Toggle("Color dots by range (dark mode)", isOn: $settings.colorByRange)
                 Toggle("Green in-range circle (dark mode)", isOn: $settings.greenInRange)
                 Toggle("Green in-range circle (light mode)", isOn: $settings.greenInRangeLight)
+                Toggle("White number in circle (light mode)", isOn: $settings.teardropNumberWhiteLight)
                 Picker("Graph Height", selection: $settings.graphHeight) {
                     ForEach(graphHeights, id: \.self) { Text("\($0) mg/dL").tag($0) }
                 }

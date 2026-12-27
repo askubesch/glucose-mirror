@@ -51,6 +51,7 @@ enum Theme {
     // Number color that stays readable on that disc. On a colored disc the number
     // is black in dark mode, white in light, matching the real G6.
     static func teardropNumber(for value: Int, settings: AppSettings, dark: Bool) -> Color {
+        if !dark && settings.teardropNumberWhiteLight { return .white }
         switch range(for: value, settings: settings) {
         case .inRange:
             if dark && settings.greenInRange { return .black }

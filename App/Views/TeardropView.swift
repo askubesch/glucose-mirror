@@ -24,7 +24,7 @@ struct TeardropView: View {
 
     // Arrow native aspect (height / width) of the cropped assets.
     private var arrowAspect: CGFloat { trend.isDouble ? 176.0 / 168.0 : 196.0 / 108.0 }
-    private var arrowAlong: CGFloat { (trend.isDouble ? 0.46 : 0.274) * R }
+    private var arrowAlong: CGFloat { (trend.isDouble ? 0.36 : 0.274) * R }
     private var arrowCenter: CGFloat { (trend.isDouble ? 1.12 : 1.207) * R }
     private var angle: Double { trend.pointerAngle * .pi / 180 }
 
