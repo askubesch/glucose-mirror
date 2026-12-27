@@ -81,7 +81,7 @@ struct MiniGraph: View {
             for (i, r) in entry.readings.enumerated() {
                 let p = CGPoint(x: x(i), y: y(Double(r.value)))
                 ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.0, y: p.y - 1.0, width: 2.0, height: 2.0)),
-                         with: .color(.white))
+                         with: .color(rangeColor(r.value, entry)))
             }
         }
     }
@@ -97,12 +97,12 @@ struct GlucoseComplicationView: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
-            // Solid range-colored disc with the number and arrow spread out,
-            // like the Dexcom circular complication. Dark glyphs sit on the
-            // colored disc instead of forced white, so faces that render in
-            // full color show green/yellow/red and others take the face tint.
+            // Dim standard circle like the Dexcom complication, with the number
+            // and arrow colored by range on top. A bright filled disc renders
+            // solid white on this face and hides everything, so this uses
+            // AccessoryWidgetBackground (the faint circle) instead.
             ZStack {
-                Circle().fill(color)
+                AccessoryWidgetBackground()
                 VStack(spacing: 1) {
                     Text(text)
                         .font(.system(size: 20, weight: .semibold))
@@ -112,7 +112,7 @@ struct GlucoseComplicationView: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }
-                .foregroundStyle(.black)
+                .foregroundStyle(color)
             }
 
         case .accessoryCorner:
@@ -144,7 +144,7 @@ struct GlucoseComplicationView: View {
                         Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .regular))
                     }
                 }
-                .foregroundColor(.white)
+                .foregroundStyle(rangeColor(entry.value, entry))
                 .shadow(color: .black.opacity(0.8), radius: 1)
                 .padding(.leading, 3)
                 .padding(.top, 1)
