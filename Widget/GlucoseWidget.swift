@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 
 // MARK: - Timeline
 
@@ -13,30 +14,37 @@ struct GlucoseWidgetEntry: TimelineEntry {
     let urgentLow: Int
     let urgentHigh: Int
     var model: String = ""
+    var hours: Double = 3
 }
 
-struct GlucoseWidgetProvider: TimelineProvider {
+struct GlucoseWidgetProvider: AppIntentTimelineProvider {
+    typealias Entry = GlucoseWidgetEntry
+    typealias Intent = GlucoseWidgetConfig
+
     func placeholder(in context: Context) -> GlucoseWidgetEntry { Self.demo }
-    func getSnapshot(in context: Context, completion: @escaping (GlucoseWidgetEntry) -> Void) {
-        completion(current())
-    }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseWidgetEntry>) -> Void) {
-        // Refresh fairly often; the app also nudges it whenever a new reading lands.
-        completion(Timeline(entries: [current()], policy: .after(Date().addingTimeInterval(600))))
+
+    func snapshot(for configuration: GlucoseWidgetConfig, in context: Context) async -> GlucoseWidgetEntry {
+        current(configuration.window.hours)
     }
 
-    private func current() -> GlucoseWidgetEntry {
+    func timeline(for configuration: GlucoseWidgetConfig, in context: Context) async -> Timeline<GlucoseWidgetEntry> {
+        // Refresh fairly often; the app also nudges it whenever a new reading lands.
+        Timeline(entries: [current(configuration.window.hours)],
+                 policy: .after(Date().addingTimeInterval(600)))
+    }
+
+    private func current(_ hours: Double) -> GlucoseWidgetEntry {
         let t = GlucoseShare.thresholds()
         let readings = GlucoseShare.loadReadings()
         let model = GlucoseShare.sensorLabel()
         if let r = GlucoseShare.load() {
             return GlucoseWidgetEntry(date: r.date, value: r.value, trend: r.trend, readings: readings,
                                       low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
-                                      model: model)
+                                      model: model, hours: hours)
         }
         return GlucoseWidgetEntry(date: Date(), value: nil, trend: .none, readings: readings,
                                   low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
-                                  model: model)
+                                  model: model, hours: hours)
     }
 
     static var demo: GlucoseWidgetEntry {
@@ -47,7 +55,7 @@ struct GlucoseWidgetProvider: TimelineProvider {
             rs.append(GlucoseReading(value: v, date: now.addingTimeInterval(Double(i - 36) * 300), trend: .flat))
         }
         return GlucoseWidgetEntry(date: now, value: 125, trend: .flat, readings: rs,
-                                  low: 70, high: 180, urgentLow: 55, urgentHigh: 230, model: "G6")
+                                  low: 70, high: 180, urgentLow: 55, urgentHigh: 230, model: "G6", hours: 3)
     }
 }
 
@@ -197,7 +205,7 @@ struct GlucoseWidgetView: View {
         let small = family == .systemSmall
         VStack(spacing: 0) {
             header
-            WidgetGraph(entry: entry)
+            WidgetGraph(entry: entry, hours: entry.hours)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, small ? 6 : 0)
                 .padding(.bottom, small ? 6 : 0)
@@ -220,11 +228,13 @@ extension View {
 @main
 struct GlucoseWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "GlucoseWidget", provider: GlucoseWidgetProvider()) { entry in
+        AppIntentConfiguration(kind: "GlucoseWidget",
+                               intent: GlucoseWidgetConfig.self,
+                               provider: GlucoseWidgetProvider()) { entry in
             GlucoseWidgetView(entry: entry)
         }
         .configurationDisplayName("Gluco")
-        .description("Your glucose and 3-hour trend, like the Dexcom G6 widget.")
+        .description("Your glucose and trend graph. Pick a 1, 3, 6, 12, or 24 hour window.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }

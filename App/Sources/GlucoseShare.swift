@@ -9,7 +9,8 @@ enum GlucoseShare {
 
     static func save(readings: [GlucoseReading], low: Int, high: Int, urgentLow: Int, urgentHigh: Int) {
         guard let d = defaults else { return }
-        let recent = Array(readings.suffix(48))
+        // Keep up to 24h of 5-min samples so the widgets can offer 6/12/24h views.
+        let recent = Array(readings.suffix(288))
         d.set(recent.map { $0.value }, forKey: "values")
         d.set(recent.map { $0.date.timeIntervalSince1970 }, forKey: "dates")
         d.set(low, forKey: "low")
