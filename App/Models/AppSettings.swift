@@ -87,7 +87,7 @@ final class AppSettings: ObservableObject {
         urgentHigh = d.object(forKey: "urgentHigh") as? Int ?? 230
         graphHeight = d.object(forKey: "graphHeight") as? Int ?? 300
         watchGraphHeight = d.object(forKey: "watchGraphHeight") as? Int ?? 300
-        watchDefaultHours = d.object(forKey: "watchDefaultHours") as? Int ?? 1
+        watchDefaultHours = d.object(forKey: "watchDefaultHours") as? Int ?? 0   // 0 = Last used
         lastWatchHours = d.object(forKey: "lastWatchHours") as? Int ?? 1
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         nightscoutSensorRaw = d.object(forKey: "nightscoutSensorRaw") as? String ?? SensorType.g6.rawValue
