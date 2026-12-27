@@ -97,14 +97,23 @@ struct GlucoseComplicationView: View {
     var body: some View {
         switch family {
         case .accessoryCircular:
-            VStack(spacing: -2) {
-                Text(text).font(.system(size: 18, weight: .regular))
-                    .minimumScaleFactor(0.5)
-                if entry.trend != .none {
-                    Image(systemName: arrowSymbol(entry.trend)).font(.system(size: 9, weight: .regular))
+            // Solid range-colored disc with the number and arrow spread out,
+            // like the Dexcom circular complication. Dark glyphs sit on the
+            // colored disc instead of forced white, so faces that render in
+            // full color show green/yellow/red and others take the face tint.
+            ZStack {
+                Circle().fill(color)
+                VStack(spacing: 1) {
+                    Text(text)
+                        .font(.system(size: 20, weight: .semibold))
+                        .minimumScaleFactor(0.5)
+                    if entry.trend != .none {
+                        Image(systemName: arrowSymbol(entry.trend))
+                            .font(.system(size: 11, weight: .semibold))
+                    }
                 }
+                .foregroundStyle(.black)
             }
-            .foregroundColor(.white)
 
         case .accessoryCorner:
             // Number + arrow stacked in the corner tip, with a colored curved
