@@ -162,12 +162,18 @@ struct GlucoseWidgetView: View {
     }
 
     var body: some View {
+        // The small widget gets a little breathing room on the sides and bottom
+        // so the graph and its labels don't look clipped. The medium (long) one
+        // stays edge to edge, and the top stays tight on both.
+        let small = family == .systemSmall
         VStack(spacing: 1) {
             header
                 .padding(.trailing, 10)
                 .padding(.top, 3)
             WidgetGraph(entry: entry)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, small ? 6 : 0)
+                .padding(.bottom, small ? 6 : 0)
         }
         .widgetBackground(Color.black)
     }
