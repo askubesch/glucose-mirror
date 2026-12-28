@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "66.0"
-    CURRENT_PROJECT_VERSION: "48"
+    MARKETING_VERSION: "67.0"
+    CURRENT_PROJECT_VERSION: "49"
     CODE_SIGN_STYLE: Automatic
 targets:
   GlucoseMirror:
@@ -26,18 +26,21 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.kubesch.glucosemirror
+        com.apple.developer.nfc.readersession.formats:
+          - TAG
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "63.0"
-        CFBundleVersion: "48"
+        CFBundleVersion: "49"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
         NSBluetoothAlwaysUsageDescription: Gluco connects to your Dexcom sensor over Bluetooth to show your glucose.
+        NFCReaderUsageDescription: Gluco scans your Libre sensor over NFC to set up the direct Bluetooth connection.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UIBackgroundModes:
@@ -72,7 +75,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "63.0"
-        CFBundleVersion: "48"
+        CFBundleVersion: "49"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.kubesch.glucosemirror
         UIDeviceFamily:

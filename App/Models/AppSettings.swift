@@ -83,6 +83,21 @@ final class AppSettings: ObservableObject {
     @Published var librePassword: String { didSet { d.set(librePassword, forKey: "librePassword") } }
     @Published var libreOutsideUS: Bool { didSet { d.set(libreOutsideUS, forKey: "libreOutsideUS") } }
     @Published var librePullOn: Bool { didSet { d.set(librePullOn, forKey: "librePullOn") } }
+    // Direct Libre: the NFC-scanned sensor identity (JSON) and the mode toggle.
+    @Published var libreSensorJSON: String { didSet { d.set(libreSensorJSON, forKey: "libreSensorJSON") } }
+    @Published var libreDirectOn: Bool { didSet { d.set(libreDirectOn, forKey: "libreDirectOn") } }
+
+    var libreSensor: LibreSensorID? {
+        get {
+            guard let data = libreSensorJSON.data(using: .utf8), !libreSensorJSON.isEmpty else { return nil }
+            return try? JSONDecoder().decode(LibreSensorID.self, from: data)
+        }
+        set {
+            if let v = newValue, let data = try? JSONEncoder().encode(v) {
+                libreSensorJSON = String(data: data, encoding: .utf8) ?? ""
+            } else { libreSensorJSON = "" }
+        }
+    }
 
     init() {
         darkMode = d.object(forKey: "darkMode") as? Bool ?? false
@@ -137,6 +152,8 @@ final class AppSettings: ObservableObject {
         librePassword = d.object(forKey: "librePassword") as? String ?? ""
         libreOutsideUS = d.object(forKey: "libreOutsideUS") as? Bool ?? false
         librePullOn = d.object(forKey: "librePullOn") as? Bool ?? false
+        libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
+        libreDirectOn = d.object(forKey: "libreDirectOn") as? Bool ?? false
     }
 
     var sensorType: SensorType {

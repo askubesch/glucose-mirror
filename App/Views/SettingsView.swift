@@ -8,6 +8,7 @@ struct SettingsView: View {
 
     private let graphHeights = [250, 300, 350, 400]
 
+    @StateObject private var libreNFC = LibreActivation()
     @State private var connecting = false
     @State private var lastConnectedURL = ""
     @State private var lastConnectedToken = ""
@@ -123,9 +124,31 @@ struct SettingsView: View {
                 Toggle("Outside the US", isOn: $settings.libreOutsideUS)
                 Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
             } header: {
-                Text("FreeStyle Libre")
+                Text("FreeStyle Libre — Copy (LibreLinkUp)")
             } footer: {
                 Text("Mirror your Libre 3 through LibreLinkUp. Keep the FreeStyle Libre 3 app running and sharing to a LibreLinkUp connection, then sign in here with that LibreLinkUp login. When this is on it is used ahead of Nightscout.")
+            }
+
+            Section {
+                if let s = settings.libreSensor {
+                    LabeledRow(title: "Sensor", value: "\(s.family) \(s.serial)")
+                    Button("Rescan sensor") { libreNFC.scan() }
+                    Button("Forget sensor", role: .destructive) { settings.libreSensor = nil }
+                } else {
+                    Button("Scan sensor (tap with NFC)") { libreNFC.scan() }
+                        .disabled(!libreNFC.isAvailable)
+                }
+                if !libreNFC.status.isEmpty {
+                    Text(libreNFC.status).font(.footnote).foregroundColor(.secondary)
+                }
+                Toggle("Use direct Bluetooth when available", isOn: $settings.libreDirectOn)
+            } header: {
+                Text("FreeStyle Libre — Direct (experimental)")
+            } footer: {
+                Text("Talk to the sensor straight over Bluetooth, no Libre app in the middle. Tap your sensor to read it. This is in progress: scanning reads the sensor identity today; the Bluetooth link is built on top of it next. The LibreLinkUp copy above stays on as the fallback.")
+            }
+            .onAppear {
+                libreNFC.onScanned = { id in settings.libreSensor = id }
             }
 
             Section {
