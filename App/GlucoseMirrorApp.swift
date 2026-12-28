@@ -45,9 +45,9 @@ struct GlucoseMirrorApp: App {
                     saveShareAndReloadWidget()
                     if let r = store.latest { AlertEngine.shared.evaluate(value: r.value, at: r.date, settings: settings) }
                 }
-                .onChange(of: settings.sensorTypeRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
-                .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
-                .onChange(of: settings.transmitterID) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue) }
+                .onChange(of: settings.sensorTypeRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
+                .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
+                .onChange(of: settings.transmitterID) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
                 .onChange(of: settings.low) { _ in pushThresholds() }
                 .onChange(of: settings.high) { _ in pushThresholds() }
                 .onChange(of: settings.urgentLow) { _ in pushThresholds() }
