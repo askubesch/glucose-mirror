@@ -43,26 +43,24 @@ struct LandscapeGraphView: View {
             // to the side.
             ZStack {
                 if let r = store.latest {
-                    // Match the dots: black in light mode, white in dark mode.
-                    let numColor = store.isStale
+                    // Medium-dark grey in light mode, white in dark mode.
+                    let numColor: Color = store.isStale
                         ? Theme.secondaryText(dark)
-                        : Theme.dot(dark)
-                    // The number stays dead-centered; the arrow is pinned just to
-                    // the right of it as an overlay so it doesn't shift the number.
-                    Text("\(r.value)")
-                        .font(.system(size: 52, weight: .bold))
-                        .foregroundColor(numColor)
-                        .overlay(alignment: .trailing) {
-                            if r.trend != .none {
-                                ArrowGlyph(double: r.trend.isDouble)
-                                    .fill(numColor)
-                                    .frame(width: r.trend.isDouble ? 40 : 24, height: 34)
-                                    .rotationEffect(.degrees(r.trend.pointerAngle))
-                                    .frame(width: 46, height: 46)
-                                    .alignmentGuide(.trailing) { d in d[.leading] - 10 }
-                            }
+                        : (dark ? .white : Color(white: 0.30))
+                    // Number and arrow sit side by side and center together as a pair.
+                    HStack(spacing: 8) {
+                        Text("\(r.value)")
+                            .font(.system(size: 52, weight: .bold))
+                            .foregroundColor(numColor)
+                        if r.trend != .none {
+                            ArrowGlyph(double: r.trend.isDouble)
+                                .fill(numColor)
+                                .frame(width: r.trend.isDouble ? 40 : 24, height: 34)
+                                .rotationEffect(.degrees(r.trend.pointerAngle))
+                                .frame(height: 46)
                         }
-                        .frame(maxWidth: .infinity)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 HStack {
                     Spacer()
