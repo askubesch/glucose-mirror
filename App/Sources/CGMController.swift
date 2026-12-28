@@ -53,6 +53,15 @@ final class CGMController: ObservableObject {
             g4.onLog = appendLog
             swap(to: g4)
             startUploadIfNeeded(from: settings)
+        } else if settings.librePullOn
+                    && !settings.libreEmail.trimmingCharacters(in: .whitespaces).isEmpty
+                    && !settings.librePassword.isEmpty {
+            status = "Connecting…"
+            let libre = LibreLinkUpSource(email: settings.libreEmail,
+                                          password: settings.librePassword,
+                                          outsideUS: settings.libreOutsideUS)
+            libre.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            swap(to: libre)
         } else if !url.isEmpty {
             status = "Connecting…"
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)

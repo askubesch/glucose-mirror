@@ -78,6 +78,11 @@ final class AppSettings: ObservableObject {
     /// Sensor name the watch shows ("G4"/"G6"/"G7"), pushed from the phone's active source.
     @Published var sensorLabel: String = "G6"
     @Published var shareUploadSerial: String { didSet { d.set(shareUploadSerial, forKey: "shareUploadSerial") } }
+    // FreeStyle Libre via LibreLinkUp (follower pull).
+    @Published var libreEmail: String { didSet { d.set(libreEmail, forKey: "libreEmail") } }
+    @Published var librePassword: String { didSet { d.set(librePassword, forKey: "librePassword") } }
+    @Published var libreOutsideUS: Bool { didSet { d.set(libreOutsideUS, forKey: "libreOutsideUS") } }
+    @Published var librePullOn: Bool { didSet { d.set(librePullOn, forKey: "librePullOn") } }
 
     init() {
         darkMode = d.object(forKey: "darkMode") as? Bool ?? false
@@ -128,6 +133,10 @@ final class AppSettings: ObservableObject {
         shareUploadOn = d.object(forKey: "shareUploadOn") as? Bool ?? false
         sharePullOn = d.object(forKey: "sharePullOn") as? Bool ?? false
         shareUploadSerial = d.object(forKey: "shareUploadSerial") as? String ?? "SM00000000"
+        libreEmail = d.object(forKey: "libreEmail") as? String ?? ""
+        librePassword = d.object(forKey: "librePassword") as? String ?? ""
+        libreOutsideUS = d.object(forKey: "libreOutsideUS") as? Bool ?? false
+        librePullOn = d.object(forKey: "librePullOn") as? Bool ?? false
     }
 
     var sensorType: SensorType {

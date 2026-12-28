@@ -115,6 +115,20 @@ struct SettingsView: View {
             }
 
             Section {
+                TextField("LibreLinkUp email", text: $settings.libreEmail)
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
+                    .keyboardType(.emailAddress)
+                SecureField("LibreLinkUp password", text: $settings.librePassword)
+                Toggle("Outside the US", isOn: $settings.libreOutsideUS)
+                Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
+            } header: {
+                Text("FreeStyle Libre")
+            } footer: {
+                Text("Mirror your Libre 3 through LibreLinkUp. Keep the FreeStyle Libre 3 app running and sharing to a LibreLinkUp connection, then sign in here with that LibreLinkUp login. When this is on it is used ahead of Nightscout.")
+            }
+
+            Section {
                 Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
             } header: {
                 Text("Share — Push Out")
