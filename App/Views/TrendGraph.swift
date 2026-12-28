@@ -66,7 +66,7 @@ struct TrendGraph: View {
                         let px = x(r.date)
                         let py = y(Double(r.value))
                         let isLast = i == pts.count - 1
-                        let col = colored ? Theme.nightscout(for: r.value, settings: settings) : Theme.dot(false)
+                        let col = colored ? Theme.nightscout(for: r.value, settings: settings) : Theme.dot(dark)
                         let d: CGFloat = isLast ? 7 : 4
                         let rect = CGRect(x: px - d/2, y: py - d/2, width: d, height: d)
                         if isLast {
