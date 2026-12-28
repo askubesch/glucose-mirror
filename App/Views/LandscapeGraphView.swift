@@ -39,6 +39,35 @@ struct LandscapeGraphView: View {
 
     private var content: some View {
         VStack(spacing: 14) {
+            // Number + arrow centered at the top, with the pull-to-close hint off
+            // to the side.
+            ZStack {
+                if let r = store.latest {
+                    let numColor = store.isStale
+                        ? Theme.secondaryText(dark)
+                        : Theme.tint(Theme.range(for: r.value, settings: settings))
+                    HStack(spacing: 12) {
+                        Text("\(r.value)")
+                            .font(.system(size: 52, weight: .bold))
+                            .foregroundColor(numColor)
+                        if r.trend != .none {
+                            ArrowGlyph(double: r.trend.isDouble)
+                                .fill(numColor)
+                                .frame(width: r.trend.isDouble ? 40 : 24, height: 34)
+                                .rotationEffect(.degrees(r.trend.pointerAngle))
+                                .frame(width: 46, height: 46)
+                        }
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Text("pull down to close")
+                        .font(.system(size: 13))
+                        .foregroundColor(Theme.secondaryText(dark))
+                }
+            }
+            .frame(maxWidth: .infinity)
+
             HStack(spacing: 0) {
                 ForEach(ranges, id: \.self) { r in
                     Button {
@@ -65,29 +94,6 @@ struct LandscapeGraphView: View {
                        now: store.now,
                        settings: settings,
                        dark: dark)
-
-            HStack(spacing: 12) {
-                if let r = store.latest {
-                    let numColor = store.isStale
-                        ? Theme.secondaryText(dark)
-                        : Theme.tint(Theme.range(for: r.value, settings: settings))
-                    Text("\(r.value)")
-                        .font(.system(size: 52, weight: .bold))
-                        .foregroundColor(numColor)
-                    if r.trend != .none {
-                        ArrowGlyph(double: r.trend.isDouble)
-                            .fill(numColor)
-                            .frame(width: r.trend.isDouble ? 40 : 24, height: 34)
-                            .rotationEffect(.degrees(r.trend.pointerAngle))
-                            .frame(width: 46, height: 46)
-                    }
-                }
-                Spacer()
-                Text("pull down to close")
-                    .font(.system(size: 13))
-                    .foregroundColor(Theme.secondaryText(dark))
-            }
-            .padding(.bottom, 2)
         }
         .padding(22)
     }
