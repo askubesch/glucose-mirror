@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "67.0"
-    CURRENT_PROJECT_VERSION: "49"
+    MARKETING_VERSION: "68.0"
+    CURRENT_PROJECT_VERSION: "50"
     CODE_SIGN_STYLE: Automatic
 targets:
   GlucoseMirror:
@@ -33,7 +33,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "63.0"
-        CFBundleVersion: "49"
+        CFBundleVersion: "50"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -51,6 +51,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kubesch.glucosemirror
+        SWIFT_OBJC_BRIDGING_HEADER: App/Libre3/Libre3Bridge.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/App/Libre3/crypto
+        GCC_C_LANGUAGE_STANDARD: gnu11
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: "NO"
@@ -75,7 +78,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "63.0"
-        CFBundleVersion: "49"
+        CFBundleVersion: "50"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.kubesch.glucosemirror
         UIDeviceFamily:
