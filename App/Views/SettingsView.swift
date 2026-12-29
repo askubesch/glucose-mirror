@@ -8,7 +8,7 @@ struct SettingsView: View {
 
     private let graphHeights = [250, 300, 350, 400]
 
-    @StateObject private var libreNFC = LibreActivation()
+    @StateObject private var libreNFC = Libre3Activation()
     @State private var connecting = false
     @State private var lastConnectedURL = ""
     @State private var lastConnectedToken = ""
@@ -130,10 +130,11 @@ struct SettingsView: View {
             }
 
             Section {
-                if let s = settings.libreSensor {
-                    LabeledRow(title: "Sensor", value: "\(s.family) \(s.serial)")
+                if let c = settings.libreCredentials {
+                    LabeledRow(title: "Sensor", value: c.serial)
+                    LabeledRow(title: "BLE", value: c.bleMAC)
                     Button("Rescan sensor") { libreNFC.scan() }
-                    Button("Forget sensor", role: .destructive) { settings.libreSensor = nil }
+                    Button("Forget sensor", role: .destructive) { settings.libreCredentials = nil }
                 } else {
                     Button("Scan sensor (tap with NFC)") { libreNFC.scan() }
                         .disabled(!libreNFC.isAvailable)
@@ -145,10 +146,10 @@ struct SettingsView: View {
             } header: {
                 Text("FreeStyle Libre — Direct (experimental)")
             } footer: {
-                Text("Talk to the sensor straight over Bluetooth, no Libre app in the middle. Tap your sensor to read it. This is in progress: scanning reads the sensor identity today; the Bluetooth link is built on top of it next. The LibreLinkUp copy above stays on as the fallback.")
+                Text("Talk to the sensor straight over Bluetooth, no Libre app in the middle. Tap your sensor to link it, then turn on direct Bluetooth. Linking a sensor already in use moves it to this phone, so your official Libre app stops getting data from it. The LibreLinkUp copy above stays on as the fallback.")
             }
             .onAppear {
-                libreNFC.onScanned = { id in settings.libreSensor = id }
+                libreNFC.onActivated = { creds in settings.libreCredentials = creds }
             }
 
             Section {

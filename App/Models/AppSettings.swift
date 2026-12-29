@@ -108,6 +108,8 @@ final class AppSettings: ObservableObject {
     // Direct Libre: the NFC-scanned sensor identity (JSON) and the mode toggle.
     @Published var libreSensorJSON: String { didSet { d.set(libreSensorJSON, forKey: "libreSensorJSON") } }
     @Published var libreDirectOn: Bool { didSet { d.set(libreDirectOn, forKey: "libreDirectOn") } }
+    // Direct Libre: the full NFC activation result (pin + BLE address), JSON.
+    @Published var libreCredentialsJSON: String { didSet { d.set(libreCredentialsJSON, forKey: "libreCredentialsJSON") } }
 
     var libreSensor: LibreSensorID? {
         get {
@@ -176,6 +178,7 @@ final class AppSettings: ObservableObject {
         librePullOn = d.object(forKey: "librePullOn") as? Bool ?? false
         libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
         libreDirectOn = d.object(forKey: "libreDirectOn") as? Bool ?? false
+        libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
     }
 
     var sensorType: SensorType {
@@ -196,7 +199,19 @@ final class AppSettings: ObservableObject {
 
     /// A Libre connected directly: direct mode on with a sensor scanned in.
     /// A direct connection knows its own hardware, so no dropdown is needed.
-    var libreDirectActive: Bool { libreDirectOn && libreSensor != nil }
+    var libreCredentials: Libre3Credentials? {
+        get {
+            guard !libreCredentialsJSON.isEmpty, let data = libreCredentialsJSON.data(using: .utf8) else { return nil }
+            return try? JSONDecoder().decode(Libre3Credentials.self, from: data)
+        }
+        set {
+            if let v = newValue, let data = try? JSONEncoder().encode(v) {
+                libreCredentialsJSON = String(data: data, encoding: .utf8) ?? ""
+            } else { libreCredentialsJSON = "" }
+        }
+    }
+
+    var libreDirectActive: Bool { libreDirectOn && libreCredentials != nil }
 
     /// The sensor name to show. A direct connection self-identifies: a scanned
     /// Libre is always a Libre 3+, a paired Dexcom is the model you paired. Only

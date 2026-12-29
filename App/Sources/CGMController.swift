@@ -29,7 +29,15 @@ final class CGMController: ObservableObject {
         uploadCancellable = nil
         uploader = nil
 
-        if settings.sensorType == .g6 && !serial.isEmpty {
+        if settings.libreDirectActive, let creds = settings.libreCredentials {
+            status = "Starting Bluetooth…"
+            log = []
+            let libre3 = Libre3DirectSource(credentials: creds)
+            libre3.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            libre3.onLog = appendLog
+            swap(to: libre3)
+            startUploadIfNeeded(from: settings)
+        } else if settings.sensorType == .g6 && !serial.isEmpty {
             status = "Starting Bluetooth…"
             log = []
             let g6 = DexcomG6Source(transmitterID: serial)
