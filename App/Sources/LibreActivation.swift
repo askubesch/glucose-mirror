@@ -3,18 +3,6 @@ import Foundation
 import CoreNFC
 #endif
 
-/// What an NFC scan of a Libre sensor produces: the identity the direct
-/// Bluetooth connection is built from.
-struct LibreSensorID: Codable, Equatable {
-    var uid: [UInt8]            // 8-byte tag UID, little-endian as read
-    var patchInfo: [UInt8]      // family/region/firmware bytes
-    var serial: String          // human-readable sensor serial
-    var family: String          // "Libre 3", "Libre 2", etc. (best guess from patchInfo)
-
-    var uidHex: String { uid.map { String(format: "%02X", $0) }.joined() }
-    var patchHex: String { patchInfo.map { String(format: "%02X", $0) }.joined() }
-}
-
 /// Core NFC reader for FreeStyle Libre sensors. Tapping the sensor reads the
 /// UID and patchInfo over ISO-15693. That identity is step one of a direct
 /// Bluetooth connection: the BLE key handshake (the hard, reverse-engineered
