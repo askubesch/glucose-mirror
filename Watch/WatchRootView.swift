@@ -29,7 +29,7 @@ struct WatchRootView: View {
                 // Compact top cluster: no blank lines between the clock, the label,
                 // the number and mg/dL. Negative spacing cancels the font's leading.
                 VStack(alignment: .leading, spacing: -4) {
-                    Text("Dexcom \(settings.sensorLabel)")
+                    Text(SensorType(rawValue: settings.sensorLabel)?.displayName ?? settings.sensorLabel)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(label)
                         .frame(maxWidth: .infinity, alignment: .trailing)

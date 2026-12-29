@@ -6,7 +6,7 @@ struct TransmitterView: View {
 
     var body: some View {
         List {
-            LabeledRow(title: "Sensor", value: "Dexcom \(settings.sensorType.rawValue)")
+            LabeledRow(title: "Sensor", value: settings.sensorType.displayName)
             LabeledRow(title: "SN", value: settings.transmitterID.isEmpty ? "Not set" : settings.transmitterID)
             LabeledRow(title: "Connection",
                        value: controller.status.isEmpty ? "Idle" : controller.status)

@@ -5,12 +5,34 @@ enum SensorType: String, CaseIterable, Identifiable {
     case g4 = "G4"
     case g6 = "G6"
     case g7 = "G7"
+    case libre3plus = "Libre3Plus"
     var id: String { rawValue }
+
+    /// The Dexcom models only - the ones that pair over Bluetooth with a serial.
+    /// Libre uses an NFC scan instead, so it is left out of the Dexcom pairing picker.
+    static var dexcomCases: [SensorType] { [.g4, .g6, .g7] }
+
+    /// Full label for headers and the wide widget, e.g. "Dexcom G6" / "FreeStyle Libre 3+".
+    var displayName: String {
+        switch self {
+        case .g4, .g6, .g7: return "Dexcom \(rawValue)"
+        case .libre3plus:   return "FreeStyle Libre 3+"
+        }
+    }
+
+    /// Short label for the small widget, e.g. "G6" / "Libre 3+".
+    var shortName: String {
+        switch self {
+        case .g4, .g6, .g7: return rawValue
+        case .libre3plus:   return "Libre 3+"
+        }
+    }
     var pairingHint: String {
         switch self {
         case .g4: return "Keep the G4 Share receiver nearby and powered on, cradled with the transmitter."
         case .g6: return "Enter the transmitter serial number from the back of the transmitter."
         case .g7: return "Hold the phone near a freshly applied sensor and enter the 4-digit sensor code."
+        case .libre3plus: return "Scan the sensor with NFC in the Libre section, then keep Bluetooth on."
         }
     }
 }

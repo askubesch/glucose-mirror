@@ -11,7 +11,7 @@ struct PairView: View {
         List {
             Section("Sensor") {
                 Picker("Sensor", selection: $selected) {
-                    ForEach(SensorType.allCases) { Text("Dexcom \($0.rawValue)").tag($0) }
+                    ForEach(SensorType.dexcomCases) { Text($0.displayName).tag($0) }
                 }
                 .pickerStyle(.segmented)
             }
@@ -40,6 +40,7 @@ struct PairView: View {
         case .g4: return "Receiver serial"
         case .g6: return "Transmitter SN"
         case .g7: return "Sensor code"
+        case .libre3plus: return "Sensor"
         }
     }
 }

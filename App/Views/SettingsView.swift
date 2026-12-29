@@ -87,7 +87,7 @@ struct SettingsView: View {
                     get: { settings.nightscoutSensor },
                     set: { settings.nightscoutSensor = $0 }
                 )) {
-                    ForEach(SensorType.allCases) { Text("Dexcom \($0.rawValue)").tag($0) }
+                    ForEach(SensorType.allCases) { Text($0.displayName).tag($0) }
                 }
             } header: {
                 Text("Data")

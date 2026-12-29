@@ -168,7 +168,8 @@ struct GlucoseWidgetView: View {
     // app has written which sensor is selected.
     private var sensorLabel: String {
         guard !entry.model.isEmpty else { return "" }
-        return family == .systemSmall ? entry.model : "Dexcom \(entry.model)"
+        let t = SensorType(rawValue: entry.model)
+        return family == .systemSmall ? (t?.shortName ?? entry.model) : (t?.displayName ?? entry.model)
     }
 
     private var header: some View {
