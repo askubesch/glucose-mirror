@@ -188,13 +188,22 @@ final class AppSettings: ObservableObject {
         set { nightscoutSensorRaw = newValue.rawValue }
     }
 
-    /// A transmitter serial means a direct Bluetooth pairing. With none, the
-    /// data is coming from an internet source (Nightscout or Dexcom Share).
+    /// A Dexcom transmitter serial means a direct Bluetooth pairing. With none,
+    /// the data is coming from an internet source (Nightscout or Dexcom Share).
     var usingDirectPairing: Bool {
         !transmitterID.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    /// The sensor name to show: the paired sensor when connected over Bluetooth,
-    /// or your chosen label when the data is pulled from Nightscout or Share.
-    var displaySensor: SensorType { usingDirectPairing ? sensorType : nightscoutSensor }
+    /// A Libre connected directly: direct mode on with a sensor scanned in.
+    /// A direct connection knows its own hardware, so no dropdown is needed.
+    var libreDirectActive: Bool { libreDirectOn && libreSensor != nil }
+
+    /// The sensor name to show. A direct connection self-identifies: a scanned
+    /// Libre is always a Libre 3+, a paired Dexcom is the model you paired. Only
+    /// bridge feeds (Nightscout, Dexcom Share, LibreLinkUp) can't tell the
+    /// hardware, so those fall back to the dropdown label.
+    var displaySensor: SensorType {
+        if libreDirectActive { return .libre3plus }
+        return usingDirectPairing ? sensorType : nightscoutSensor
+    }
 }
