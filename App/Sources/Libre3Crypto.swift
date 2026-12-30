@@ -27,7 +27,7 @@ final class Libre3Handshake {
     static let savedAuthorizationLen = 149
     static let nonceLen = 7
 
-    private var ctx: OpaquePointer?
+    private var ctx: UnsafeMutablePointer<l3_sensor_security_context>?
     private var scratch: UnsafeMutableRawPointer?
 
     /// Wire the entropy source once per process. Safe to call repeatedly.
