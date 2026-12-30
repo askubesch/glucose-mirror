@@ -178,11 +178,19 @@ struct SettingsView: View {
 
             Section("Support") {
                 NavigationLink { AboutView() } label: { Text("About") }
+                LabeledRow(title: "Version", value: Self.appVersion)
             }
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { haptics.prepare() }
+    }
+
+    /// Reads the build straight from the bundle, so it bumps itself every build.
+    static var appVersion: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        return "v\(v) (\(b))"
     }
 
     private var statusIcon: String {
