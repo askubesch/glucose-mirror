@@ -45,6 +45,8 @@ final class Libre3DirectSource: NSObject, GlucoseSource {
     private var patchCertSet = false
     private var ephemeralSent = false
     private var handshakeStarted = false
+    private var stopped = false
+    private var savedAuth: Data?
 
     // fragmented writes: [offset u16][up to 18 bytes]
     private var writeBuf = Data()
@@ -63,6 +65,7 @@ final class Libre3DirectSource: NSObject, GlucoseSource {
     }
 
     func stop() {
+        stopped = true
         if let p = peripheral { central?.cancelPeripheralConnection(p) }
         peripheral = nil
     }
@@ -154,7 +157,15 @@ extension Libre3DirectSource: CBCentralManagerDelegate, CBPeripheralDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         log("disconnected: \(error?.localizedDescription ?? "clean")")
-        status("Disconnected.")
+        guard !stopped else { status("Disconnected."); return }
+        status("Reconnecting…")
+        // reset the per-connection handshake state; keep savedAuth for a fast re-handshake
+        handshake = nil; cipher = nil
+        cCert = nil; cChallenge = nil; cCommand = nil; cGlucose = nil; cPatchControl = nil; cPatchStatus = nil
+        patchCertSet = false; ephemeralSent = false; handshakeStarted = false
+        writeBuf = Data(); writeOff = 0; writeChar = nil; rdt = Data(); r2 = Data()
+        // CoreBluetooth holds this pending until the sensor is back in range.
+        central.connect(peripheral, options: nil)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
@@ -187,7 +198,7 @@ extension Libre3DirectSource: CBCentralManagerDelegate, CBPeripheralDelegate {
               let cert = cCert, let chal = cChallenge, let cmd = cCommand else { return }
         do {
             try hs.begin()
-            try hs.selectAppKey(securityVersion: UInt32(creds.securityVersion), savedAuthorization: creds.savedAuthorization)
+            try hs.selectAppKey(securityVersion: UInt32(creds.securityVersion), savedAuthorization: savedAuth ?? creds.savedAuthorization)
         } catch { status("Handshake setup failed."); log("\(error)"); return }
         status("Securing the sensor…")
         p.setNotifyValue(true, for: cert)
@@ -260,7 +271,7 @@ extension Libre3DirectSource: CBCentralManagerDelegate, CBPeripheralDelegate {
             let kEnc = decr.subdata(in: 32..<48)
             let ivEnc = decr.subdata(in: 48..<56)
             self.cipher = Libre3DataCipher(key: kEnc, iv: ivEnc)
-            if let saved = try? hs.exportSavedAuthorization() { log("saved authorization (\(saved.count)B)") }
+            if let saved = try? hs.exportSavedAuthorization() { savedAuth = saved; log("saved authorization (\(saved.count)B)") }
             status("Connected to \(creds.serial).")
             log("session keys established; enabling glucose")
             if let g = cGlucose { peripheral?.setNotifyValue(true, for: g) }
