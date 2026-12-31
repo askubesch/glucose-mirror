@@ -37,6 +37,23 @@ enum SensorType: String, CaseIterable, Identifiable {
     }
 }
 
+enum InputSource: String, CaseIterable, Identifiable {
+    case off, nightscout, dexcomShare, libreLinkUp, g4, g6, g7, libre3
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .off:          return "None (off)"
+        case .nightscout:   return "Nightscout"
+        case .dexcomShare:  return "Dexcom Share"
+        case .libreLinkUp:  return "LibreLinkUp (Libre shared)"
+        case .g4:           return "Dexcom G4"
+        case .g6:           return "Dexcom G6"
+        case .g7:           return "Dexcom G7"
+        case .libre3:       return "Libre 3 (direct)"
+        }
+    }
+}
+
 /// User-facing settings. Uses @Published backed by UserDefaults so views
 /// refresh when anything changes (@AppStorage does not publish from inside
 /// an ObservableObject).
@@ -109,6 +126,8 @@ final class AppSettings: ObservableObject {
     // Direct Libre: the NFC-scanned sensor identity (JSON) and the mode toggle.
     @Published var libreSensorJSON: String { didSet { d.set(libreSensorJSON, forKey: "libreSensorJSON") } }
     @Published var libreDirectOn: Bool { didSet { d.set(libreDirectOn, forKey: "libreDirectOn") } }
+    // The single chosen input source. Exactly one source is ever used.
+    @Published var inputSourceRaw: String { didSet { d.set(inputSourceRaw, forKey: "inputSourceRaw") } }
     // Direct Libre: the full NFC activation result (pin + BLE address), JSON.
     @Published var libreCredentialsJSON: String { didSet { d.set(libreCredentialsJSON, forKey: "libreCredentialsJSON") } }
 
@@ -180,6 +199,26 @@ final class AppSettings: ObservableObject {
         librePullOn = d.object(forKey: "librePullOn") as? Bool ?? false
         libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
         libreDirectOn = d.object(forKey: "libreDirectOn") as? Bool ?? false
+        inputSourceRaw = d.object(forKey: "inputSourceRaw") as? String ?? "off"
+        if d.object(forKey: "inputSourceRaw") == nil {
+            let ns = (d.object(forKey: "nightscoutURL") as? String ?? "")
+            if !transmitterID.trimmingCharacters(in: .whitespaces).isEmpty {
+                switch sensorTypeRaw {
+                case "G4": inputSourceRaw = "g4"
+                case "G7": inputSourceRaw = "g7"
+                case "Libre3Plus": inputSourceRaw = "libre3"
+                default:   inputSourceRaw = "g6"
+                }
+            } else if libreCredentials != nil {
+                inputSourceRaw = "libre3"
+            } else if !ns.isEmpty && ns != "https://" && ns != "http://" {
+                inputSourceRaw = "nightscout"
+            } else if librePullOn && !libreEmail.trimmingCharacters(in: .whitespaces).isEmpty {
+                inputSourceRaw = "libreLinkUp"
+            } else if sharePullOn && !shareUsername.trimmingCharacters(in: .whitespaces).isEmpty {
+                inputSourceRaw = "dexcomShare"
+            }
+        }
         libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
     }
 
@@ -214,6 +253,11 @@ final class AppSettings: ObservableObject {
     }
 
     var libreDirectActive: Bool { libreDirectOn && libreCredentials != nil }
+
+    var inputSource: InputSource {
+        get { InputSource(rawValue: inputSourceRaw) ?? .off }
+        set { inputSourceRaw = newValue.rawValue }
+    }
 
     /// The sensor name to show. A direct connection self-identifies: a scanned
     /// Libre is always a Libre 3+, a paired Dexcom is the model you paired. Only

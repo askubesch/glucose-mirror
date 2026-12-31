@@ -48,6 +48,38 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Input source", selection: $settings.inputSource) {
+                    ForEach(InputSource.allCases.filter { $0 != .off }) { Text($0.label).tag($0) }
+                }
+                Button {
+                    haptics.impactOccurred(); haptics.prepare()
+                    if controller.sourceName.isEmpty {
+                        connecting = true
+                        controller.configure(from: settings)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
+                    } else {
+                        settings.inputSource = .off
+                        controller.configure(from: settings)
+                    }
+                } label: {
+                    Text(connecting ? "Connecting…"
+                         : (controller.sourceName.isEmpty ? "Connect" : "Disconnect")).bold()
+                }
+                .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                if !controller.status.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: statusIcon).foregroundColor(statusColor)
+                        Text(controller.status).foregroundColor(.secondary)
+                    }
+                }
+            } header: {
+                Text("Input source")
+            } footer: {
+                Text("Pick one source, then Connect. Only the source you pick is used, so they do not fight each other. Fill in its details in its section below. Disconnect stops it and uses nothing.")
+            }
+
+            Section {
                 TextField("Nightscout URL", text: $settings.nightscoutURL)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
@@ -60,28 +92,6 @@ struct SettingsView: View {
                 TextField("Token (optional)", text: $settings.nightscoutToken)
                     .textInputAutocapitalization(.never)
                     .disableAutocorrection(true)
-
-                Button {
-                    haptics.impactOccurred()
-                    haptics.prepare()
-                    connecting = true
-                    controller.configure(from: settings)
-                    lastConnectedURL = settings.nightscoutURL
-                    lastConnectedToken = settings.nightscoutToken
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
-                } label: {
-                    Text(connecting ? "Connecting…" : (connectedLocked ? "Connected" : "Connect")).bold()
-                }
-                .buttonStyle(PressableConnectStyle(active: connecting, locked: connectedLocked))
-                .disabled(connectedLocked)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-
-                if !controller.status.isEmpty {
-                    HStack(spacing: 8) {
-                        Image(systemName: statusIcon).foregroundColor(statusColor)
-                        Text(controller.status).foregroundColor(.secondary)
-                    }
-                }
 
                 Picker("Show as", selection: Binding(
                     get: { settings.nightscoutSensor },

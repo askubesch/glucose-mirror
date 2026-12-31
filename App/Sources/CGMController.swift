@@ -22,74 +22,74 @@ final class CGMController: ObservableObject {
     func configure(from settings: AppSettings) {
         let serial = settings.transmitterID.trimmingCharacters(in: .whitespacesAndNewlines)
         var url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        // A bare scheme ("https://") is a placeholder, not a configured site.
         if url == "https://" || url == "http://" { url = "" }
 
         // Rebuild the Share upload hookup from scratch each time.
         uploadCancellable = nil
         uploader = nil
 
-        if settings.libreDirectActive, let creds = settings.libreCredentials {
-            status = "Starting Bluetooth…"
-            log = []
-            let libre3 = Libre3DirectSource(credentials: creds)
-            libre3.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
-            libre3.onLog = appendLog
-            swap(to: libre3)
-            startUploadIfNeeded(from: settings)
-        } else if settings.sensorType == .g6 && !serial.isEmpty {
-            status = "Starting Bluetooth…"
-            log = []
+        // Exactly one source, chosen explicitly. No precedence, no fallback.
+        switch settings.inputSource {
+        case .g6 where !serial.isEmpty:
+            status = "Starting Bluetooth…"; log = []
             let g6 = DexcomG6Source(transmitterID: serial)
             g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g6.onLog = appendLog
-            swap(to: g6)
-            startUploadIfNeeded(from: settings)
-        } else if settings.sensorType == .g7 && !serial.isEmpty {
-            status = "Starting Bluetooth…"
-            log = []
+            swap(to: g6); startUploadIfNeeded(from: settings)
+
+        case .g7 where !serial.isEmpty:
+            status = "Starting Bluetooth…"; log = []
             let g7 = DexcomG7Source(pairingCode: serial)
             g7.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g7.onLog = appendLog
-            swap(to: g7)
-            startUploadIfNeeded(from: settings)
-        } else if settings.sensorType == .g4 && !serial.isEmpty {
-            status = "Starting Bluetooth…"
-            log = []
+            swap(to: g7); startUploadIfNeeded(from: settings)
+
+        case .g4 where !serial.isEmpty:
+            status = "Starting Bluetooth…"; log = []
             let g4 = DexcomG4ShareSource(receiverSerial: serial)
             g4.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g4.onLog = appendLog
-            swap(to: g4)
-            startUploadIfNeeded(from: settings)
-        } else if settings.librePullOn
-                    && !settings.libreEmail.trimmingCharacters(in: .whitespaces).isEmpty
-                    && !settings.librePassword.isEmpty {
+            swap(to: g4); startUploadIfNeeded(from: settings)
+
+        case .libre3 where settings.libreCredentials != nil:
+            status = "Starting Bluetooth…"; log = []
+            let libre3 = Libre3DirectSource(credentials: settings.libreCredentials!)
+            libre3.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
+            libre3.onLog = appendLog
+            swap(to: libre3); startUploadIfNeeded(from: settings)
+
+        case .libreLinkUp where !settings.libreEmail.trimmingCharacters(in: .whitespaces).isEmpty
+                                && !settings.librePassword.isEmpty:
             status = "Connecting…"
             let libre = LibreLinkUpSource(email: settings.libreEmail,
                                           password: settings.librePassword,
                                           outsideUS: settings.libreOutsideUS)
             libre.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: libre)
-        } else if !url.isEmpty {
+
+        case .nightscout where !url.isEmpty:
             status = "Connecting…"
             let ns = NightscoutSource(base: url, token: settings.nightscoutToken)
             ns.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: ns)
-        } else if settings.sharePullOn
-                    && !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty
-                    && !settings.sharePassword.isEmpty {
+
+        case .dexcomShare where !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty
+                                && !settings.sharePassword.isEmpty:
             status = "Connecting…"
             let share = DexcomShareSource(username: settings.shareUsername,
                                           password: settings.sharePassword,
                                           outsideUS: settings.shareOutsideUS)
             share.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             swap(to: share)
-        } else {
+
+        default:
             source?.stop()
             source = nil
             sourceName = ""
             store.replaceAll([])
-            status = "Pair a sensor, or add Nightscout or Dexcom Share in Settings"
+            status = settings.inputSource == .off
+                ? "No input source. Pick one in Settings, then Connect."
+                : "Add this source's details in Settings, then Connect."
         }
     }
 
