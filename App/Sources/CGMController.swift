@@ -112,6 +112,9 @@ final class CGMController: ObservableObject {
             }
     }
 
+    /// Kick off a new G6 sensor session on the live G6 source.
+    func startNewG6Session() { (source as? DexcomG6Source)?.beginNewSession() }
+
     private func appendLog(_ line: String) {
         DispatchQueue.main.async {
             self.log.append(line)

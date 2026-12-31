@@ -33,6 +33,7 @@ final class DexcomG6Source: NSObject, GlucoseSource {
 
     private var singleUseToken = Data()
     private var previous: GlucoseReading?
+    private var pendingStart = false
 
     // Dexcom CGM service and its characteristics (CGMBLEKit UUIDs).
     private let advertServiceUUID = CBUUID(string: "FEBC")
@@ -245,7 +246,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
                     peripheral.writeValue(Data([0x06, 0x19]), for: characteristic, type: .withResponse) // KeepAlive 25s
                     peripheral.writeValue(Data([0x07]), for: characteristic, type: .withResponse)       // BondRequest
                 }
-                requestGlucose()
+                if pendingStart { requestTransmitterTime() } else { requestGlucose() }
 
             default:
                 log("Auth opcode \(opcode)")
@@ -254,10 +255,28 @@ extension DexcomG6Source: CBPeripheralDelegate {
         }
 
         if characteristic.uuid == controlUUID {
-            // Glucose response: 0x4f (G6) or 0x31 (older), same layout.
-            if opcode == 0x4f || opcode == 0x31 {
+            switch opcode {
+            case 0x4f, 0x31:   // glucose response (G6 / older), same layout
                 parseGlucose(data)
-            } else {
+            case 0x25:         // TransmitterTimeRx: [25][status][currentTime:4][sessionStart:4][crc:2]
+                guard data.count >= 6 else { log("Short transmitter time"); return }
+                let dexNow = UInt32(data[2]) | (UInt32(data[3]) << 8) | (UInt32(data[4]) << 16) | (UInt32(data[5]) << 24)
+                log("Transmitter time = \(dexNow)")
+                sendSessionStart(dexNow: dexNow)
+            case 0x27:         // SessionStartRx: [27][status][received][reqStart:4][sessionStart:4][txTime:4][crc:2]
+                let st = data.count > 1 ? data[1] : 255
+                let received = data.count > 2 ? data[2] : 255
+                log("Session start response: status=\(st) received=\(received)")
+                pendingStart = false
+                if received == 1 {
+                    status("Sensor started, warming up")
+                    log("Sensor session started. Warmup is about 2 hours.")
+                } else {
+                    status("Start not accepted (received=\(received))")
+                    log("Transmitter did not accept the start. Code \(settings_g6code()).")
+                }
+                requestGlucose()
+            default:
                 log("Control opcode \(opcode)")
             }
         }
@@ -271,6 +290,43 @@ extension DexcomG6Source: CBPeripheralDelegate {
         log("Requesting glucose")
         peripheral?.writeValue(msg, for: control, type: .withResponse)
     }
+
+    /// Ask the app to start a brand new sensor session on this transmitter. The
+    /// start runs on the next connect+auth cycle, so we drop the current link to
+    /// bring one around immediately.
+    func beginNewSession() {
+        pendingStart = true
+        log("Start new sensor requested")
+        status("Starting new sensor…")
+        if let p = peripheral { central?.cancelPeripheralConnection(p) } else { beginScan() }
+    }
+
+    private func requestTransmitterTime() {
+        guard let control = controlChar else { return }
+        peripheral?.setNotifyValue(true, for: control)
+        var msg = Data([0x24])            // TransmitterTimeTx
+        appendCRC(&msg)
+        log("Requesting transmitter time (for session start)")
+        peripheral?.writeValue(msg, for: control, type: .withResponse)
+    }
+
+    private func sendSessionStart(dexNow: UInt32) {
+        guard let control = controlChar else { return }
+        let unix = UInt32(Date().timeIntervalSince1970)
+        var msg = Data([0x26])            // SessionStartTx
+        appendUInt32(&msg, dexNow)        // startTime: now, in transmitter clock
+        appendUInt32(&msg, unix)          // secondsSince1970
+        appendCRC(&msg)
+        log("Starting sensor session (startTime=\(dexNow))")
+        peripheral?.writeValue(msg, for: control, type: .withResponse)
+    }
+
+    private func appendUInt32(_ d: inout Data, _ v: UInt32) {
+        d.append(UInt8(v & 0xFF)); d.append(UInt8((v >> 8) & 0xFF))
+        d.append(UInt8((v >> 16) & 0xFF)); d.append(UInt8((v >> 24) & 0xFF))
+    }
+
+    private func settings_g6code() -> String { UserDefaults.standard.string(forKey: "g6SensorCode") ?? "none" }
 
     private func parseGlucose(_ data: Data) {
         // [opcode][status][sequence:4][timestamp:4][glucose:2][state][trend]

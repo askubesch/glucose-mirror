@@ -58,6 +58,7 @@ final class AppSettings: ObservableObject {
     // What the sensor label reads when the data is coming from Nightscout.
     @Published var nightscoutSensorRaw: String { didSet { d.set(nightscoutSensorRaw, forKey: "nightscoutSensorRaw") } }
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
+    @Published var g6SensorCode: String { didSet { d.set(g6SensorCode, forKey: "g6SensorCode") } }
     @Published var alertsEnabled: Bool { didSet { d.set(alertsEnabled, forKey: "alertsEnabled") } }
     @Published var urgentLowOn: Bool { didSet { d.set(urgentLowOn, forKey: "urgentLowOn") } }
     @Published var lowOn: Bool { didSet { d.set(lowOn, forKey: "lowOn") } }
@@ -136,6 +137,7 @@ final class AppSettings: ObservableObject {
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         nightscoutSensorRaw = d.object(forKey: "nightscoutSensorRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
+        g6SensorCode = d.object(forKey: "g6SensorCode") as? String ?? ""
         alertsEnabled = d.object(forKey: "alertsEnabled") as? Bool ?? false
         urgentLowOn = d.object(forKey: "urgentLowOn") as? Bool ?? true
         lowOn = d.object(forKey: "lowOn") as? Bool ?? true
