@@ -79,6 +79,7 @@ struct SettingsView: View {
                 Text("Pick one source, then Connect. Only the source you pick is used, so they do not fight each other. Fill in its details in its section below. Disconnect stops it and uses nothing.")
             }
 
+            if settings.inputSource == .nightscout {
             Section {
                 TextField("Nightscout URL", text: $settings.nightscoutURL)
                     .textInputAutocapitalization(.never)
@@ -104,7 +105,9 @@ struct SettingsView: View {
             } footer: {
                 Text("For a direct Bluetooth connection with no internet, enter your Dexcom G6 serial under Pair New Sensor below. Nightscout here is an optional backup, used only when no serial is set. Token is optional, only if your site needs one.")
             }
+            }
 
+            if settings.inputSource == .dexcomShare || isDirectSensor {
             Section {
                 TextField("Dexcom username", text: $settings.shareUsername)
                     .textInputAutocapitalization(.never)
@@ -116,15 +119,9 @@ struct SettingsView: View {
             } footer: {
                 Text("Your Dexcom login. On its own it does nothing until you turn on pull or upload below.")
             }
-
-            Section {
-                Toggle("Pull readings from Share", isOn: $settings.sharePullOn)
-            } header: {
-                Text("Share — Pull In")
-            } footer: {
-                Text("Use Dexcom Share as a data source. Only used when no sensor is paired and no Nightscout site is set.")
             }
 
+            if settings.inputSource == .libreLinkUp {
             Section {
                 TextField("LibreLinkUp email", text: $settings.libreEmail)
                     .textInputAutocapitalization(.never)
@@ -138,7 +135,9 @@ struct SettingsView: View {
             } footer: {
                 Text("Mirror your Libre 3 through LibreLinkUp. Keep the FreeStyle Libre 3 app running and sharing to a LibreLinkUp connection, then sign in here with that LibreLinkUp login. When this is on it is used ahead of Nightscout.")
             }
+            }
 
+            if settings.inputSource == .libre3 {
             Section {
                 if let c = settings.libreCredentials {
                     LabeledRow(title: "Sensor", value: c.serial)
@@ -161,7 +160,9 @@ struct SettingsView: View {
             .onAppear {
                 libreNFC.onActivated = { creds in settings.libreCredentials = creds }
             }
+            }
 
+            if isDirectSensor {
             Section {
                 Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
             } header: {
@@ -169,7 +170,9 @@ struct SettingsView: View {
             } footer: {
                 Text("While you're connected to a sensor over Bluetooth, push your readings up to Share so they appear in the Dexcom Follow app. This is the opposite of pulling in, you'd use it when your data comes from a sensor, not from Share.")
             }
+            }
 
+            if isDexcomSensor {
             Section("CGM") {
                 NavigationLink { AlertsView() } label: {
                     LabeledRow(title: "Alerts", value: "")
@@ -184,6 +187,7 @@ struct SettingsView: View {
                 LabeledRow(title: "Insertion Time", value: insertion)
                 LabeledRow(title: "Sensor Expires", value: expiry)
                 LabeledRow(title: "Last Calibration", value: "None")
+            }
             }
 
             Section("Support") {
@@ -202,6 +206,9 @@ struct SettingsView: View {
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "v\(v) (\(b))"
     }
+
+    private var isDirectSensor: Bool { [.g4, .g6, .g7, .libre3].contains(settings.inputSource) }
+    private var isDexcomSensor: Bool { [.g4, .g6, .g7].contains(settings.inputSource) }
 
     private var statusIcon: String {
         let s = controller.status.lowercased()
