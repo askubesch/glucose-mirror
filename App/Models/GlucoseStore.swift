@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import WidgetKit
 
 /// Holds the stream of readings and publishes the latest value and its age.
 final class GlucoseStore: ObservableObject {
@@ -41,15 +42,37 @@ final class GlucoseStore: ObservableObject {
         return "\(minutes) min ago"
     }
 
+    // Cached so the data layer can refresh the widget on every reading, even in
+    // the background, where SwiftUI view modifiers do not run.
+    private var sLow = 70, sHigh = 180, sUrgentLow = 55, sUrgentHigh = 230
+    private var sLabel = "G6"
+
+    /// Update the values mirrored to the widget and push them right away.
+    func configureShare(low: Int, high: Int, urgentLow: Int, urgentHigh: Int, label: String) {
+        sLow = low; sHigh = high; sUrgentLow = urgentLow; sUrgentHigh = urgentHigh; sLabel = label
+        pushShare()
+    }
+
+    /// Write the latest readings into the App Group and reload the Home Screen
+    /// widget. Runs on every new reading so the widget tracks in near real time.
+    private func pushShare() {
+        GlucoseShare.save(readings: readings, low: sLow, high: sHigh,
+                          urgentLow: sUrgentLow, urgentHigh: sUrgentHigh)
+        GlucoseShare.setSensorLabel(sLabel)
+        DispatchQueue.main.async { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
     func add(_ reading: GlucoseReading) {
         readings.append(reading)
         // Keep 24h of 5-min samples plus headroom.
         let cutoff = Date().addingTimeInterval(-60 * 60 * 25)
         readings.removeAll { $0.date < cutoff }
+        pushShare()
     }
 
     func replaceAll(_ new: [GlucoseReading]) {
         readings = new.sorted { $0.date < $1.date }
+        pushShare()
     }
 
     func readings(within hours: Double) -> [GlucoseReading] {

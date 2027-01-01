@@ -37,6 +37,9 @@ struct GlucoseMirrorApp: App {
                     WatchLink.shared.setSensor(settings.displaySensor.rawValue)
                     WatchLink.shared.setGraphHeight(settings.watchGraphHeight)
                     WatchLink.shared.setDefaultView(settings.watchDefaultHours)
+                    store.configureShare(low: settings.low, high: settings.high,
+                                         urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh,
+                                         label: settings.displaySensor.rawValue)
                 }
                 .onChange(of: settings.watchGraphHeight) { _ in WatchLink.shared.setGraphHeight(settings.watchGraphHeight) }
                 .onChange(of: settings.watchDefaultHours) { _ in WatchLink.shared.setDefaultView(settings.watchDefaultHours) }
@@ -64,11 +67,9 @@ struct GlucoseMirrorApp: App {
     /// Mirror the latest readings and thresholds into the App Group and refresh
     /// the Home Screen widget.
     private func saveShareAndReloadWidget() {
-        GlucoseShare.save(readings: store.readings,
-                          low: settings.low, high: settings.high,
-                          urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh)
-        GlucoseShare.setSensorLabel(settings.displaySensor.rawValue)
-        WidgetCenter.shared.reloadAllTimelines()
+        store.configureShare(low: settings.low, high: settings.high,
+                             urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh,
+                             label: settings.displaySensor.rawValue)
     }
 }
 

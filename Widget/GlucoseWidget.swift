@@ -30,7 +30,7 @@ struct GlucoseWidgetProvider: AppIntentTimelineProvider {
     func timeline(for configuration: GlucoseWidgetConfig, in context: Context) async -> Timeline<GlucoseWidgetEntry> {
         // Refresh fairly often; the app also nudges it whenever a new reading lands.
         Timeline(entries: [current(configuration.window.hours)],
-                 policy: .after(Date().addingTimeInterval(600)))
+                 policy: .after(Date().addingTimeInterval(300)))
     }
 
     private func current(_ hours: Double) -> GlucoseWidgetEntry {
