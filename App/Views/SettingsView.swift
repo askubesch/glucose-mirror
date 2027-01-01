@@ -51,6 +51,7 @@ struct SettingsView: View {
                 Picker("Input source", selection: $settings.inputSource) {
                     ForEach(InputSource.allCases.filter { $0 != .off }) { Text($0.label).tag($0) }
                 }
+                .pickerStyle(.menu)
                 Button {
                     haptics.impactOccurred(); haptics.prepare()
                     if controller.sourceName.isEmpty {
