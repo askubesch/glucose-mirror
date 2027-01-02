@@ -48,6 +48,10 @@ enum GlucoseShare {
                 d.integer(forKey: "urgentLow"), d.integer(forKey: "urgentHigh"))
     }
 
+    /// Gluco's own light or dark setting, for widgets that follow it. Dark until known.
+    static func setDark(_ on: Bool) { defaults?.set(on, forKey: "appDark") }
+    static func isDark() -> Bool { defaults?.object(forKey: "appDark") as? Bool ?? true }
+
     /// The selected sensor label (G4 / G6 / G7), shown on the widgets.
     static func setSensorLabel(_ s: String) { defaults?.set(s, forKey: "sensorLabel") }
     static func sensorLabel() -> String { defaults?.string(forKey: "sensorLabel") ?? "" }

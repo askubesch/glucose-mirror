@@ -28,7 +28,12 @@ struct GlucoseMirrorApp: App {
             }
                 .animation(.easeOut(duration: 0.2), value: engine.active)
                 .preferredColorScheme(settings.darkMode ? .dark : .light)
+                .onChange(of: settings.darkMode) { on in
+                    GlucoseShare.setDark(on)
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
                 .onAppear {
+                    GlucoseShare.setDark(settings.darkMode)
                     controller.configure(from: settings)
                     AlertEngine.shared.requestAuthorization()
                     WatchLink.shared.activate()

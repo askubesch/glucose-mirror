@@ -15,6 +15,7 @@ struct GlucoseWidgetEntry: TimelineEntry {
     let urgentHigh: Int
     var model: String = ""
     var hours: Double = 3
+    var look: WidgetLook = .gluco
 }
 
 struct GlucoseWidgetProvider: AppIntentTimelineProvider {
@@ -24,27 +25,28 @@ struct GlucoseWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> GlucoseWidgetEntry { Self.demo }
 
     func snapshot(for configuration: GlucoseWidgetConfig, in context: Context) async -> GlucoseWidgetEntry {
-        current(configuration.window.hours)
+        current(configuration)
     }
 
     func timeline(for configuration: GlucoseWidgetConfig, in context: Context) async -> Timeline<GlucoseWidgetEntry> {
         // Refresh fairly often; the app also nudges it whenever a new reading lands.
-        Timeline(entries: [current(configuration.window.hours)],
+        Timeline(entries: [current(configuration)],
                  policy: .after(Date().addingTimeInterval(300)))
     }
 
-    private func current(_ hours: Double) -> GlucoseWidgetEntry {
+    private func current(_ c: GlucoseWidgetConfig) -> GlucoseWidgetEntry {
+        let hours = c.window.hours
         let t = GlucoseShare.thresholds()
         let readings = GlucoseShare.loadReadings()
         let model = GlucoseShare.sensorLabel()
         if let r = GlucoseShare.load() {
             return GlucoseWidgetEntry(date: r.date, value: r.value, trend: r.trend, readings: readings,
                                       low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
-                                      model: model, hours: hours)
+                                      model: model, hours: hours, look: c.look)
         }
         return GlucoseWidgetEntry(date: Date(), value: nil, trend: .none, readings: readings,
                                   low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
-                                  model: model, hours: hours)
+                                  model: model, hours: hours, look: c.look)
     }
 
     static var demo: GlucoseWidgetEntry {
@@ -64,18 +66,20 @@ struct GlucoseWidgetProvider: AppIntentTimelineProvider {
 struct WidgetGraph: View {
     let entry: GlucoseWidgetEntry
     var hours: Double = 3
+    var dark = true
 
     private let yMin = 40.0
     private var yMax: Double { 300 }
 
-    private let olive    = Color(red: 0.22, green: 0.19, blue: 0.04)
-    private let inRange  = Color(white: 0.12)
-    private let lowBand  = Color(red: 0.26, green: 0.03, blue: 0.03)
-    private let highLine = Color(red: 1.00, green: 0.85, blue: 0.00)
-    private let lowLine  = Color(red: 1.00, green: 0.20, blue: 0.20)
-    private let dots     = Color(white: 0.92)
-    private let nowLine  = Color(white: 0.45)
-    private let axisText = Color(white: 0.92)
+    // Dark keeps the original widget colors. Light uses the app's light graph.
+    private var olive: Color { dark ? Color(red: 0.22, green: 0.19, blue: 0.04) : Color(red: 1.0, green: 0.96, blue: 0.88) }
+    private var inRange: Color { dark ? Color(white: 0.12) : Color(red: 0.91, green: 0.91, blue: 0.92) }
+    private var lowBand: Color { dark ? Color(red: 0.26, green: 0.03, blue: 0.03) : Color(red: 0.98, green: 0.89, blue: 0.90) }
+    private var highLine: Color { dark ? Color(red: 1.00, green: 0.85, blue: 0.00) : Color(red: 0.87, green: 0.60, blue: 0.02) }
+    private var lowLine: Color { dark ? Color(red: 1.00, green: 0.20, blue: 0.20) : Color(red: 0.88, green: 0.12, blue: 0.12) }
+    private var dots: Color { dark ? Color(white: 0.92) : .black }
+    private var nowLine: Color { dark ? Color(white: 0.45) : Color(white: 0.60) }
+    private var axisText: Color { dark ? Color(white: 0.92) : Color(white: 0.25) }
 
     var body: some View {
         GeometryReader { geo in
@@ -116,7 +120,7 @@ struct WidgetGraph: View {
                 }
                 Text("\(Int(hours))HR")
                     .font(.system(size: 10, weight: .regular))
-                    .foregroundColor(.white)
+                    .foregroundColor(dark ? .white : axisText)
                     .padding(.leading, 4).padding(.top, 2)
 
                 let highFrac = (1 - (Double(entry.high) - yMin) / (yMax - yMin))
@@ -138,12 +142,28 @@ struct WidgetGraph: View {
 
 struct GlucoseWidgetView: View {
     @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) private var phoneScheme
     var entry: GlucoseWidgetEntry
 
     private var text: String { entry.value.map { "\($0)" } ?? "---" }
 
+    private var dark: Bool {
+        switch entry.look {
+        case .gluco: return GlucoseShare.isDark()
+        case .phone: return phoneScheme == .dark
+        case .light: return false
+        case .dark:  return true
+        }
+    }
+    private var ink: Color { dark ? .white : Color(red: 0.15, green: 0.15, blue: 0.17) }
+
     private func numberColor(_ v: Int?) -> Color {
-        guard let v = v else { return .white }
+        guard let v = v else { return ink }
+        if !dark {
+            if v >= entry.high { return Color(red: 0.72, green: 0.47, blue: 0.0) }
+            if v <= entry.low { return Color(red: 0.83, green: 0.08, blue: 0.10) }
+            return ink
+        }
         if v >= entry.high { return Color(red: 0.98, green: 0.82, blue: 0.10) }
         if v <= entry.low { return Color(red: 0.95, green: 0.26, blue: 0.26) }
         return .white
@@ -180,7 +200,7 @@ struct GlucoseWidgetView: View {
             if !sensorLabel.isEmpty {
                 Text(sensorLabel)
                     .font(.system(size: family == .systemSmall ? 11 : 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.8))
+                    .foregroundColor(ink.opacity(0.8))
             }
             Spacer(minLength: 0)
             HStack(alignment: .center, spacing: 6) {
@@ -206,12 +226,12 @@ struct GlucoseWidgetView: View {
         let small = family == .systemSmall
         VStack(spacing: 0) {
             header
-            WidgetGraph(entry: entry, hours: entry.hours)
+            WidgetGraph(entry: entry, hours: entry.hours, dark: dark)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, small ? 6 : 0)
                 .padding(.bottom, small ? 6 : 0)
         }
-        .widgetBackground(Color.black)
+        .widgetBackground(dark ? Color.black : Color.white)
     }
 }
 

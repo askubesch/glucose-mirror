@@ -27,14 +27,30 @@ enum GraphWindow: String, AppEnum, CaseIterable {
     }
 }
 
-/// The configuration behind the Gluco widget. One parameter: how many hours of
-/// trend to show. Defaults to 3 hours to match the old fixed behavior.
+/// Light or dark, set per widget.
+enum WidgetLook: String, AppEnum, CaseIterable {
+    case gluco, phone, light, dark
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Appearance"
+    static var caseDisplayRepresentations: [WidgetLook: DisplayRepresentation] = [
+        .gluco: "Same as Gluco",
+        .phone: "Same as iPhone",
+        .light: "Light",
+        .dark: "Dark",
+    ]
+}
+
+/// The configuration behind the Gluco widget: how many hours of trend to show
+/// (3 to match the old fixed behavior) and light or dark.
 struct GlucoseWidgetConfig: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Gluco"
-    static var description = IntentDescription("Choose how many hours of trend to show.")
+    static var description = IntentDescription("Choose how many hours of trend to show, and light or dark.")
 
     @Parameter(title: "Graph", default: .h3)
     var window: GraphWindow
+
+    @Parameter(title: "Appearance", default: .gluco)
+    var look: WidgetLook
 
     init() {}
 }
