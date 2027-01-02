@@ -7,6 +7,10 @@ final class GlucoseStore: ObservableObject {
     @Published private(set) var readings: [GlucoseReading] = []
     @Published private(set) var now: Date = Date()
 
+    /// Called on every reading (foreground or background) so alerts and the
+    /// watch update from the data layer, not from a screen that may be closed.
+    var onNewReading: ((GlucoseReading) -> Void)?
+
     /// A publisher for readings changes, usable from other objects.
     var readingsPublisher: AnyPublisher<[GlucoseReading], Never> { $readings.eraseToAnyPublisher() }
 
@@ -68,11 +72,13 @@ final class GlucoseStore: ObservableObject {
         let cutoff = Date().addingTimeInterval(-60 * 60 * 25)
         readings.removeAll { $0.date < cutoff }
         pushShare()
+        if let last = readings.last { onNewReading?(last) }
     }
 
     func replaceAll(_ new: [GlucoseReading]) {
         readings = new.sorted { $0.date < $1.date }
         pushShare()
+        if let last = readings.last { onNewReading?(last) }
     }
 
     func readings(within hours: Double) -> [GlucoseReading] {

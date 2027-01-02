@@ -40,14 +40,13 @@ struct GlucoseMirrorApp: App {
                     store.configureShare(low: settings.low, high: settings.high,
                                          urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh,
                                          label: settings.displaySensor.rawValue)
+                    store.onNewReading = { [weak store] reading in
+                        WatchLink.shared.send(store?.readings ?? [])
+                        AlertEngine.shared.evaluate(value: reading.value, at: reading.date, settings: settings)
+                    }
                 }
                 .onChange(of: settings.watchGraphHeight) { _ in WatchLink.shared.setGraphHeight(settings.watchGraphHeight) }
                 .onChange(of: settings.watchDefaultHours) { _ in WatchLink.shared.setDefaultView(settings.watchDefaultHours) }
-                .onChange(of: store.readings) { _ in
-                    WatchLink.shared.send(store.readings)
-                    saveShareAndReloadWidget()
-                    if let r = store.latest { AlertEngine.shared.evaluate(value: r.value, at: r.date, settings: settings) }
-                }
                 .onChange(of: settings.sensorTypeRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
                 .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
                 .onChange(of: settings.transmitterID) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
