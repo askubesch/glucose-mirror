@@ -127,6 +127,10 @@ final class DexcomG6Source: NSObject, GlucoseSource {
         progress(.searching, "Looking for the transmitter…")
         log("Scanning for the transmitter")
         central?.scanForPeripherals(withServices: [advertServiceUUID], options: nil)
+        // Once we know the transmitter, also leave a standing connect request.
+        // iOS holds it at almost no battery cost and wakes Gluco when the
+        // transmitter wakes, where background scanning alone can miss it.
+        if let p = peripheral { central?.connect(p, options: nil) }
     }
 
     // MARK: - reading
@@ -211,6 +215,7 @@ extension DexcomG6Source: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        central.stopScan()
         log("Connected, finding services")
         peripheral.discoverServices([cgmServiceUUID])
     }
@@ -429,7 +434,8 @@ extension DexcomG6Source: CBPeripheralDelegate {
         log("Start new sensor requested")
         status("Starting new sensor…")
         session(.starting)
-        if let p = peripheral { central?.cancelPeripheralConnection(p) } else { beginScan() }
+        if let p = peripheral, p.state == .connected { central?.cancelPeripheralConnection(p) }
+        else { beginScan() }
     }
 
     /// Queue a fingerstick. It goes out the next time the transmitter wakes.

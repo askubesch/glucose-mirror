@@ -146,8 +146,6 @@ final class CGMController: ObservableObject {
                 : "Add this source's details in Settings, then Connect."
         }
         connectedInput = source == nil ? .off : settings.inputSource
-        // Every source keeps running in the background as it does on screen.
-        BackgroundKeeper.shared.setActive(connectedInput != .off)
     }
 
     /// Apply Share upload changes right away, without reconnecting the sensor.

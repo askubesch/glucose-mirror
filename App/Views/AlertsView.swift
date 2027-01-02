@@ -22,7 +22,7 @@ struct AlertsView: View {
             .disabled(!masterOn)
             .opacity(masterOn ? 1 : 0.4)
 
-            Section(footer: Text("Tells you when Gluco stops getting readings. It also goes off if Gluco is swiped closed, because readings stop then.")) {
+            Section(footer: Text("Tells you when Gluco stops getting readings. With Nightscout, Dexcom Share or LibreLinkUp, iOS pauses Gluco after you leave it, so this also goes off then.")) {
                 Toggle("No Readings", isOn: $settings.noDataOn)
                 if settings.noDataOn {
                     Picker("After", selection: $settings.noDataMinutes) {

@@ -22,9 +22,6 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
         choice == "Low Alert" ? "Low_alert" : "High_alert"
     }
 
-    /// True from the first play to the last, including the pauses between.
-    var isSounding: Bool { remaining > 0 || player?.isPlaying == true }
-
     /// The same sound, five times over, as a file iOS can use in a notification.
     static func notificationFile(for choice: String) -> String { fileName(for: choice) + "_x5.wav" }
 
@@ -53,7 +50,6 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
         remaining = 0
         player?.stop()
         player = nil
-        BackgroundKeeper.shared.resume()
     }
 
     private func playOnce() {
@@ -68,7 +64,7 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        guard remaining > 0 else { self.player = nil; BackgroundKeeper.shared.resume(); return }
+        guard remaining > 0 else { self.player = nil; return }
         DispatchQueue.main.asyncAfter(deadline: .now() + gap) { [weak self] in
             self?.playOnce()
         }
