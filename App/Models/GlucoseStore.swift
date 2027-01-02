@@ -66,6 +66,14 @@ final class GlucoseStore: ObservableObject {
         DispatchQueue.main.async { WidgetCenter.shared.reloadAllTimelines() }
     }
 
+    /// After a restart, a direct sensor only sends new readings. Put back the
+    /// saved ones so the graph isn't empty. Doesn't count as a new reading.
+    func restoreSaved() {
+        guard readings.isEmpty else { return }
+        let cutoff = Date().addingTimeInterval(-60 * 60 * 25)
+        readings = GlucoseShare.loadReadings().filter { $0.date >= cutoff }.sorted { $0.date < $1.date }
+    }
+
     func add(_ reading: GlucoseReading) {
         readings.append(reading)
         // Keep 24h of 5-min samples plus headroom.

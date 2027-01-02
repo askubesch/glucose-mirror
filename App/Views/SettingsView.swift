@@ -71,6 +71,10 @@ struct SettingsView: View {
                 if isDirectSensor {
                     shareLogin
                     Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
+                    if picked == .g6 && settings.g6WithDexcomApp {
+                        Text("The Dexcom app already uploads to Share, so Gluco won't upload while it's listening.")
+                            .font(.footnote).foregroundColor(.secondary)
+                    }
                 }
             } header: {
                 Text("Input source")
@@ -204,6 +208,12 @@ struct SettingsView: View {
                 .textInputAutocapitalization(.characters)
                 .disableAutocorrection(true)
                 .disabled(pickedIsConnected)
+            Toggle("I'm also using the Dexcom G6 app", isOn: $settings.g6WithDexcomApp)
+                .disabled(pickedIsConnected)
+            Text(settings.g6WithDexcomApp
+                 ? "Gluco only listens. The Dexcom app on this iPhone runs the transmitter, so start and calibrate sensors there."
+                 : "Gluco runs the transmitter itself. Turn this on if the Dexcom app is using it, or the two will compete.")
+                .font(.footnote).foregroundColor(.secondary)
         }
 
         if picked == .g7 {

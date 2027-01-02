@@ -52,11 +52,13 @@ final class CGMController: ObservableObject {
         let g4Serial = settings.g4Serial.trimmingCharacters(in: .whitespacesAndNewlines)
         let g7Code = settings.g7Code.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        if [InputSource.g4, .g6, .g7, .libre3].contains(settings.inputSource) { store.restoreSaved() }
+
         // Exactly one source, chosen explicitly. No precedence, no fallback.
         switch settings.inputSource {
         case .g6 where !serial.isEmpty:
             status = "Starting Bluetooth…"; log = []
-            let g6 = DexcomG6Source(transmitterID: serial)
+            let g6 = DexcomG6Source(transmitterID: serial, listenOnly: settings.g6WithDexcomApp)
             g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g6.onLog = appendLog
             let key = "sensorStart.g6." + serial.uppercased()
@@ -201,6 +203,8 @@ final class CGMController: ObservableObject {
     /// While on a direct Bluetooth source, push each new reading up to Dexcom
     /// Share so it shows in the Follow app.
     private func startUploadIfNeeded(from settings: AppSettings) {
+        // The Dexcom app already uploads these readings. Two uploaders would clash.
+        if settings.inputSource == .g6 && settings.g6WithDexcomApp { return }
         guard settings.shareUploadOn,
               !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty,
               !settings.sharePassword.isEmpty else { return }

@@ -31,19 +31,20 @@ struct G6SetupRows: View {
             StepRow(.problem, "Found \(name), not \(serial)",
                     "Still looking for yours. If the serial is wrong, tap Cancel and correct it.")
         case .connecting:
-            StepRow(.working, "Found it, connecting", nil)
+            StepRow(.working, listening ? "Found it, listening for the Dexcom app" : "Found it, connecting",
+                    listening ? "The first reading can take about 5 minutes." : nil)
         case .pairing:
             StepRow(.action, "Tap Pair when your iPhone asks",
                     "A pop up from iOS asks to pair with the transmitter. If you miss it, it comes back the next time the transmitter wakes, within about 5 minutes.")
         case .paired:
             if let t = controller.lastContact, store.now.timeIntervalSince(t) > 12 * 60 {
-                StepRow(.problem, "Transmitter paired, but out of contact",
+                StepRow(.problem, listening ? "No readings heard lately" : "Transmitter paired, but out of contact",
                         "Last heard from it \(Int(store.now.timeIntervalSince(t) / 60)) minutes ago. Keep the phone close.")
             } else {
-                StepRow(.done, "Transmitter \(serial) paired", nil)
+                StepRow(.done, listening ? "Listening to transmitter \(serial)" : "Transmitter \(serial) paired", nil)
             }
         case .failed(let why):
-            StepRow(.problem, "Transmitter not connected", why)
+            StepRow(.problem, listening ? "Not getting readings" : "Transmitter not connected", why)
         }
     }
 
@@ -55,7 +56,8 @@ struct G6SetupRows: View {
             StepRow(.working, "Checking for a running sensor", nil)
         case .none:
             StepRow(.action, "No sensor is running",
-                    "Put the new sensor and transmitter on, then enter the 4 digit code from the sensor's label.")
+                    listening ? "Start the new sensor in the Dexcom app."
+                              : "Put the new sensor and transmitter on, then enter the 4 digit code from the sensor's label.")
             startRows
         case .starting:
             StepRow(.working, "Starting the sensor",
@@ -70,7 +72,8 @@ struct G6SetupRows: View {
             replaceRows
         case .needsCalibration:
             StepRow(.action, "Sensor needs a fingerstick",
-                    "It was started without a code, so it gives no readings until you calibrate it.")
+                    listening ? "Enter it in the Dexcom app."
+                              : "It was started without a code, so it gives no readings until you calibrate it.")
             timeRows
             calibrationRows
             replaceRows
@@ -96,6 +99,10 @@ struct G6SetupRows: View {
     @ViewBuilder private var calibrationRows: some View {
         LabeledRow(title: "Last Calibrated",
                    value: controller.lastCalibrated.map { SettingsView.fmt.string(from: $0) } ?? "None")
+        if !listening { calibrationEntry }
+    }
+
+    @ViewBuilder private var calibrationEntry: some View {
         switch controller.calibration {
         case .idle: EmptyView()
         case .waiting(let v, let taken):
@@ -136,11 +143,17 @@ struct G6SetupRows: View {
     }
 
     @ViewBuilder private var replaceRows: some View {
-        Button(showReplace ? "Keep this sensor" : "Start a new sensor") { showReplace.toggle() }
-        if showReplace || controller.startError != nil { startRows }
+        if !listening {
+            Button(showReplace ? "Keep this sensor" : "Start a new sensor") { showReplace.toggle() }
+            if showReplace || controller.startError != nil { startRows }
+        }
     }
 
     @ViewBuilder private var startRows: some View {
+        if !listening { startEntry }
+    }
+
+    @ViewBuilder private var startEntry: some View {
         if let e = controller.startError {
             StepRow(.problem, "The sensor did not start", e)
         }
@@ -168,6 +181,7 @@ struct G6SetupRows: View {
         controller.startNewG6Session(code: settings.g6SensorCode)
     }
 
+    private var listening: Bool { settings.g6WithDexcomApp }
     private var codeOK: Bool { G6SensorCode.isValid(settings.g6SensorCode) }
     private var serial: String { settings.transmitterID.trimmingCharacters(in: .whitespaces).uppercased() }
     private var warmupText: String {

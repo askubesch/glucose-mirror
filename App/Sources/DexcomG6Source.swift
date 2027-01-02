@@ -88,14 +88,29 @@ final class DexcomG6Source: NSObject, GlucoseSource {
         return "Dexcom" + (s.count >= 2 ? String(s.suffix(2)) : s)
     }
 
-    init(transmitterID: String) {
+    /// Listening: the official Dexcom app on this iPhone runs the transmitter and
+    /// Gluco only overhears its answers, the way CGMBLEKit's passive mode does.
+    /// Nothing is ever written to the transmitter in this mode, see send().
+    private let listenOnly: Bool
+    private var lastHeard: Date?
+    private var heardThisWake = false
+    private var quietWakes = 0
+
+    /// Every write to the transmitter goes through here, so listening can't send.
+    private func send(_ data: Data, for c: CBCharacteristic, type: CBCharacteristicWriteType) {
+        guard !listenOnly else { return }
+        peripheral?.writeValue(data, for: c, type: type)
+    }
+
+    init(transmitterID: String, listenOnly: Bool) {
         self.transmitterID = transmitterID.uppercased()
+        self.listenOnly = listenOnly
         super.init()
     }
 
     func start(into store: GlucoseStore) {
         self.store = store
-        if let c = UserDefaults.standard.dictionary(forKey: calKey),
+        if !listenOnly, let c = UserDefaults.standard.dictionary(forKey: calKey),
            let v = c["value"] as? Int, let t = c["taken"] as? Date {
             pendingCal = (v, t)
             calibration(.waiting(v, t))
@@ -130,6 +145,14 @@ final class DexcomG6Source: NSObject, GlucoseSource {
         // Once we know the transmitter, also leave a standing connect request.
         // iOS holds it at almost no battery cost and wakes Gluco when the
         // transmitter wakes, where background scanning alone can miss it.
+        if listenOnly && peripheral == nil {
+            // The Dexcom app may be holding it already, and then it doesn't advertise.
+            let held = central?.retrieveConnectedPeripherals(withServices: [cgmServiceUUID, advertServiceUUID]) ?? []
+            if let p = held.first(where: { ($0.name ?? "").caseInsensitiveCompare(expectedName) == .orderedSame }) {
+                p.delegate = self
+                peripheral = p
+            }
+        }
         if let p = peripheral { central?.connect(p, options: nil) }
     }
 
@@ -137,6 +160,8 @@ final class DexcomG6Source: NSObject, GlucoseSource {
 
     private func publish(glucose: Int, trendByte: Int8) {
         let now = Date()
+        // Overhearing can catch the same answer twice.
+        if listenOnly, let prev = previous, now.timeIntervalSince(prev.date) < 60 { return }
         // Derive the arrow from the slope between readings; the transmitter's own
         // trend byte is kept for later once we confirm its scaling on-device.
         var dir: TrendDirection = .flat
@@ -228,8 +253,18 @@ extension DexcomG6Source: CBCentralManagerDelegate {
             isPaired = false; hold = true
             link(.failed("The iPhone is holding an old pairing. In the iPhone Settings app, open Bluetooth, tap the i next to \(expectedName), and choose Forget This Device."))
         }
-        // The transmitter sleeps between readings; scan again for the next wake.
-        beginScan()
+        if listenOnly {
+            quietWakes = heardThisWake ? 0 : quietWakes + 1
+            let recent = lastHeard.map { Date().timeIntervalSince($0) < 12 * 60 } ?? false
+            if quietWakes >= 3 && !recent {
+                isPaired = false; hold = true
+                status("Hearing nothing from the Dexcom app")
+                link(.failed("Gluco can reach the transmitter but hears no readings. Open the Dexcom G6 app and check that it's getting them."))
+            }
+        }
+        // The transmitter sleeps between readings. Give it 2 seconds to shut
+        // down, then wait for its next wake.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.beginScan() }
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral,
@@ -261,13 +296,20 @@ extension DexcomG6Source: CBPeripheralDelegate {
             }
         }
         guard let auth = authChar else { log("Auth characteristic missing"); return }
+        if listenOnly {
+            heardThisWake = false
+            progress(.connecting, "Listening for the Dexcom app…")
+            log("Listening")
+            peripheral.setNotifyValue(true, for: auth)
+            return
+        }
         // Begin the authentication handshake.
         progress(.connecting, "Authenticating…")
         peripheral.setNotifyValue(true, for: auth)
         singleUseToken = Data((0..<8).map { _ in UInt8.random(in: 0...255) })
         var msg = Data([0x01]); msg.append(singleUseToken); msg.append(0x02)  // AuthRequest
         log("Sending auth request")
-        peripheral.writeValue(msg, for: auth, type: .withResponse)
+        send(msg, for: auth, type: .withResponse)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
@@ -285,12 +327,25 @@ extension DexcomG6Source: CBPeripheralDelegate {
         guard let att = e as? CBATTError,
               att.code == .insufficientAuthentication || att.code == .insufficientEncryption else { return }
         isPaired = false; hold = true
+        if listenOnly {
+            link(.failed("This iPhone isn't paired with the transmitter yet. Pair it in the Dexcom G6 app first."))
+            return
+        }
         status("Waiting for you to tap Pair"); link(.pairing)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic,
                     error: Error?) {
         guard let data = characteristic.value, let opcode = data.first else { return }
+
+        if listenOnly && characteristic.uuid == authenticationUUID {
+            // Once the Dexcom app has signed in, its answers can be overheard.
+            if opcode == 0x05, data.count > 2, data[1] != 0, data[2] == 1, let control = controlChar {
+                log("The Dexcom app signed in, listening for readings")
+                peripheral.setNotifyValue(true, for: control)
+            }
+            return
+        }
 
         if characteristic.uuid == authenticationUUID {
             switch opcode {
@@ -302,7 +357,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 }
                 var reply = Data([0x04]); reply.append(hash.prefix(8))   // AuthChallengeTx
                 log("Answering challenge")
-                peripheral.writeValue(reply, for: characteristic, type: .withResponse)
+                send(reply, for: characteristic, type: .withResponse)
 
             case 0x05:   // AuthStatus: [0x05] authenticated(1) bonded(1)
                 let authed = data.count > 1 ? data[1] : 0
@@ -321,8 +376,8 @@ extension DexcomG6Source: CBPeripheralDelegate {
                     isPaired = false; hold = true
                     status("Waiting for you to tap Pair"); link(.pairing)
                     log("Requesting bond (expect an iOS pairing prompt)")
-                    peripheral.writeValue(Data([0x06, 0x19]), for: characteristic, type: .withResponse) // KeepAlive 25s
-                    peripheral.writeValue(Data([0x07]), for: characteristic, type: .withResponse)       // BondRequest
+                    send(Data([0x06, 0x19]), for: characteristic, type: .withResponse) // KeepAlive 25s
+                    send(Data([0x07]), for: characteristic, type: .withResponse)       // BondRequest
                 }
                 if pendingStart { requestTransmitterTime() } else { requestGlucose() }
 
@@ -334,6 +389,11 @@ extension DexcomG6Source: CBPeripheralDelegate {
 
         if characteristic.uuid == controlUUID {
             // A control reply only arrives over a paired link, so this confirms it.
+            if listenOnly {
+                heardThisWake = true; quietWakes = 0; lastHeard = Date()
+                // Starts, stops and calibrations here are the Dexcom app's own.
+                if [0x27, 0x29, 0x35].contains(opcode) { return }
+            }
             isPaired = true; hold = false
             link(.paired)
             switch opcode {
@@ -413,18 +473,19 @@ extension DexcomG6Source: CBPeripheralDelegate {
     }
 
     private func requestGlucose() {
-        guard let control = controlChar else { return }
+        guard !listenOnly, let control = controlChar else { return }
         peripheral?.setNotifyValue(true, for: control)
         var msg = Data([0x4e])            // GlucoseG6Tx
         appendCRC(&msg)
         log("Requesting glucose")
-        peripheral?.writeValue(msg, for: control, type: .withResponse)
+        send(msg, for: control, type: .withResponse)
     }
 
     /// Ask the app to start a brand new sensor session on this transmitter. The
     /// start runs on the next connect+auth cycle, so we drop the current link to
     /// bring one around immediately.
     func beginNewSession(code: String) {
+        guard !listenOnly else { return }
         guard G6SensorCode.isValid(code) else { status("That sensor code isn't a valid G6 code"); return }
         pendingStart = true
         stopSent = false
@@ -440,7 +501,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
 
     /// Queue a fingerstick. It goes out the next time the transmitter wakes.
     func calibrate(_ value: Int) {
-        guard (40...400).contains(value) else { return }
+        guard !listenOnly, (40...400).contains(value) else { return }
         let now = Date()
         pendingCal = (value, now)
         calibration(.waiting(value, now))
@@ -463,23 +524,23 @@ extension DexcomG6Source: CBPeripheralDelegate {
         appendUInt32(&msg, dexNow - UInt32(max(0, age)))   // when the fingerstick was taken
         appendCRC(&msg)
         log("Sending calibration \(cal.value)")
-        peripheral?.writeValue(msg, for: control, type: .withResponse)
+        send(msg, for: control, type: .withResponse)
     }
 
     private func requestLastCalibration() {
-        guard let control = controlChar else { return }
+        guard !listenOnly, let control = controlChar else { return }
         var msg = Data([0x32])            // CalibrationDataTx
         appendCRC(&msg)
-        peripheral?.writeValue(msg, for: control, type: .withResponse)
+        send(msg, for: control, type: .withResponse)
     }
 
     private func requestTransmitterTime() {
-        guard let control = controlChar else { return }
+        guard !listenOnly, let control = controlChar else { return }
         peripheral?.setNotifyValue(true, for: control)
         var msg = Data([0x24])            // TransmitterTimeTx
         appendCRC(&msg)
         log("Requesting transmitter time")
-        peripheral?.writeValue(msg, for: control, type: .withResponse)
+        send(msg, for: control, type: .withResponse)
     }
 
     private func sendSessionStop(dexNow: UInt32) {
@@ -489,7 +550,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
         appendUInt32(&msg, dexNow)
         appendCRC(&msg)
         log("Ending the old session first")
-        peripheral?.writeValue(msg, for: control, type: .withResponse)
+        send(msg, for: control, type: .withResponse)
     }
 
     private func sendSessionStart(dexNow: UInt32) {
@@ -504,7 +565,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
         }
         appendCRC(&msg)
         log("Starting sensor session (startTime=\(dexNow))")
-        peripheral?.writeValue(msg, for: control, type: .withResponse)
+        send(msg, for: control, type: .withResponse)
     }
 
     private func appendUInt32(_ d: inout Data, _ v: UInt32) {
