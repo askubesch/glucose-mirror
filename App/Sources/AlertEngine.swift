@@ -175,9 +175,10 @@ final class AlertEngine: ObservableObject {
         content.categoryIdentifier = Self.categoryID
         content.title = title
         content.body = "\(value) mg/dL"
-        if style != "vibrate" {
-            content.sound = UNNotificationSound(named: UNNotificationSoundName(SoundPlayer.notificationFile(for: sound)))
-        }
+        // iOS only vibrates for a notification that has a sound, so "Vibrate
+        // only" carries a second of silence.
+        let file = style == "vibrate" ? "Vibrate_only.wav" : SoundPlayer.notificationFile(for: sound)
+        content.sound = UNNotificationSound(named: UNNotificationSoundName(file))
         let req = UNNotificationRequest(identifier: Self.alertID(key),
                                         content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
