@@ -20,7 +20,38 @@ final class AlertEngine: ObservableObject {
     private var outOfRangeSince: [String: Date] = [:]
     private var lastFired: [String: Date] = [:]
 
+    private let presenter = NoDataPresenter()
+    private static let noDataID = "gluco.noData"
+
+    /// Hand iOS a "no readings" notification set for N minutes after the newest
+    /// reading. Every new reading moves it later, so it only fires if they stop,
+    /// even when the app is paused.
+    func armNoData(after last: Date?, settings: AppSettings) {
+        let center = UNUserNotificationCenter.current()
+        guard settings.alertsEnabled, settings.noDataOn, settings.inputSource != .off, let last = last else {
+            center.removePendingNotificationRequests(withIdentifiers: [Self.noDataID]); return
+        }
+        let wait = last.addingTimeInterval(Double(settings.noDataMinutes) * 60).timeIntervalSinceNow
+        guard wait > 1 else { return }   // already overdue, it has fired
+        let content = UNMutableNotificationContent()
+        content.title = "No Readings"
+        content.body = "Gluco has had no new reading for \(settings.noDataMinutes) minutes."
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: Self.noDataID, content: content,
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+    }
+
+    /// Shows the "no readings" notification even while the app is open. Glucose
+    /// alerts keep using the in-app banner there.
+    private final class NoDataPresenter: NSObject, UNUserNotificationCenterDelegate {
+        func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification,
+                                    withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+            done(n.request.identifier == AlertEngine.noDataID ? [.banner, .sound] : [])
+        }
+    }
+
     func requestAuthorization() {
+        UNUserNotificationCenter.current().delegate = presenter
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
@@ -36,6 +67,8 @@ final class AlertEngine: ObservableObject {
     func evaluate(value: Int, at date: Date, settings: AppSettings) {
         guard settings.alertsEnabled else { return }
         let now = Date()
+        // An old reading says nothing about now, so it never sets off an alert.
+        guard now.timeIntervalSince(date) < 15 * 60 else { return }
 
         let isUrgentLow = value <= settings.urgentLow
         let isLow = value <= settings.low && value > settings.urgentLow

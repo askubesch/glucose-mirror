@@ -13,6 +13,11 @@ final class CGMController: ObservableObject {
     /// transmitter. Nil when it hasn't been reported. Never estimated.
     @Published private(set) var sensorStart: Date?
     @Published private(set) var sensorLife: TimeInterval?
+    // Setup progress for a direct G6.
+    @Published private(set) var link: SensorLink = .idle
+    @Published private(set) var session: SensorSession = .unknown
+    @Published private(set) var startError: String?
+    @Published private(set) var lastContact: Date?
     @Published private(set) var status: String = ""
     @Published private(set) var log: [String] = []
 
@@ -35,6 +40,9 @@ final class CGMController: ObservableObject {
         uploader = nil
         sensorStart = nil
         sensorLife = nil
+        link = .idle; session = .unknown; startError = nil; lastContact = nil
+        let g4Serial = settings.g4Serial.trimmingCharacters(in: .whitespacesAndNewlines)
+        let g7Code = settings.g7Code.trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Exactly one source, chosen explicitly. No precedence, no fallback.
         switch settings.inputSource {
@@ -46,6 +54,20 @@ final class CGMController: ObservableObject {
             let key = "sensorStart.g6." + serial.uppercased()
             sensorLife = 10 * 86400
             sensorStart = UserDefaults.standard.object(forKey: key) as? Date
+            g6.onLink = { [weak self, weak g6] l in
+                guard let self = self, let g6 = g6, self.source === g6 else { return }
+                if l == .paired { self.lastContact = Date() }
+                if self.link != l { self.link = l }
+            }
+            g6.onSessionState = { [weak self, weak g6] s in
+                guard let self = self, let g6 = g6, self.source === g6 else { return }
+                if self.session != s { self.session = s }
+            }
+            g6.onStartResult = { [weak self, weak g6, weak settings] err in
+                guard let self = self, let g6 = g6, self.source === g6 else { return }
+                self.startError = err
+                if err == nil { settings?.g6SensorCode = "" }   // used up, don't offer it again
+            }
             g6.onSession = { [weak self, weak g6] date in
                 guard let self = self, let g6 = g6, self.source === g6 else { return }
                 // The transmitter counts in seconds, so ignore tiny drift.
@@ -55,16 +77,16 @@ final class CGMController: ObservableObject {
             }
             swap(to: g6); startUploadIfNeeded(from: settings)
 
-        case .g7 where !serial.isEmpty:
+        case .g7 where !g7Code.isEmpty:
             status = "Starting Bluetooth…"; log = []
-            let g7 = DexcomG7Source(pairingCode: serial)
+            let g7 = DexcomG7Source(pairingCode: g7Code)
             g7.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g7.onLog = appendLog
             swap(to: g7); startUploadIfNeeded(from: settings)
 
-        case .g4 where !serial.isEmpty:
+        case .g4 where !g4Serial.isEmpty:
             status = "Starting Bluetooth…"; log = []
-            let g4 = DexcomG4ShareSource(receiverSerial: serial)
+            let g4 = DexcomG4ShareSource(receiverSerial: g4Serial)
             g4.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g4.onLog = appendLog
             swap(to: g4); startUploadIfNeeded(from: settings)
@@ -142,7 +164,7 @@ final class CGMController: ObservableObject {
     }
 
     /// Kick off a new G6 sensor session on the live G6 source.
-    func startNewG6Session(code: String) { (source as? DexcomG6Source)?.beginNewSession(code: code) }
+    func startNewG6Session(code: String) { startError = nil; (source as? DexcomG6Source)?.beginNewSession(code: code) }
 
     private func appendLog(_ line: String) {
         DispatchQueue.main.async {

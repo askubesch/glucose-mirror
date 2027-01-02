@@ -21,6 +21,17 @@ struct AlertsView: View {
             }
             .disabled(!masterOn)
             .opacity(masterOn ? 1 : 0.4)
+
+            Section(footer: Text("Tells you when Gluco stops getting readings. With Nightscout, Dexcom Share or LibreLinkUp, iOS pauses Gluco after you leave it, so this will also go off then.")) {
+                Toggle("No Readings", isOn: $settings.noDataOn)
+                if settings.noDataOn {
+                    Picker("After", selection: $settings.noDataMinutes) {
+                        ForEach([15, 20, 30, 45, 60], id: \.self) { Text("\($0) minutes").tag($0) }
+                    }
+                }
+            }
+            .disabled(!masterOn)
+            .opacity(masterOn ? 1 : 0.4)
         }
         .navigationTitle("Alerts")
         .navigationBarTitleDisplayMode(.inline)

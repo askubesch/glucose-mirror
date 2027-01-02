@@ -58,92 +58,11 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.menu)
 
-                if picked == .nightscout {
-                    TextField("Nightscout URL", text: $settings.nightscoutURL)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                        .keyboardType(.URL)
-                        .onAppear {
-                            if settings.nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty {
-                                settings.nightscoutURL = "https://"
-                            }
-                        }
-                    TextField("Token (optional)", text: $settings.nightscoutToken)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                    Picker("Show as", selection: Binding(
-                        get: { settings.nightscoutSensor },
-                        set: { settings.nightscoutSensor = $0 }
-                    )) {
-                        ForEach(SensorType.allCases) { Text($0.displayName).tag($0) }
-                    }
-                }
+                sourceFields
+                connectRows
 
-                if picked == .dexcomShare { shareLogin }
-
-                if picked == .libreLinkUp {
-                    TextField("LibreLinkUp email", text: $settings.libreEmail)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                        .keyboardType(.emailAddress)
-                    SecureField("LibreLinkUp password", text: $settings.librePassword)
-                    Toggle("Outside the US", isOn: $settings.libreOutsideUS)
-                    Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
-                }
-
-                if picked == .libre3 {
-                    if let c = settings.libreCredentials {
-                        LabeledRow(title: "Sensor", value: c.serial)
-                        LabeledRow(title: "BLE", value: c.bleMAC)
-                        Button("Rescan sensor") { libreNFC.scan() }
-                        Button("Forget sensor", role: .destructive) { settings.libreCredentials = nil }
-                    } else {
-                        Button("Scan sensor (tap with NFC)") { libreNFC.scan() }
-                            .disabled(!libreNFC.isAvailable)
-                    }
-                    if !libreNFC.status.isEmpty {
-                        Text(libreNFC.status).font(.footnote).foregroundColor(.secondary)
-                    }
-                    LabeledRow(title: "Insertion Time", value: insertion)
-                    LabeledRow(title: "Sensor Expires", value: expiry)
-                }
-
-                if isDexcomSensor {
-                    NavigationLink { PairView() } label: {
-                        LabeledRow(title: "Pair New Sensor", value: settings.sensorType.rawValue)
-                    }
-                    NavigationLink { TransmitterView() } label: {
-                        LabeledRow(title: "Transmitter",
-                                   value: settings.transmitterID.isEmpty ? "Not set" : settings.transmitterID)
-                    }
-                    LabeledRow(title: "Insertion Time", value: insertion)
-                    LabeledRow(title: "Sensor Expires", value: expiry)
-                    LabeledRow(title: "Last Calibration", value: "None")
-                }
-
-                Button {
-                    haptics.impactOccurred(); haptics.prepare()
-                    if !pickedIsConnected {
-                        connecting = true
-                        settings.inputSource = picked
-                        controller.configure(from: settings)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
-                    } else {
-                        settings.inputSource = .off
-                        controller.configure(from: settings)
-                    }
-                } label: {
-                    Text(connecting ? "Connecting\u{2026}"
-                         : (pickedIsConnected ? "Disconnect" : "Connect")).bold()
-                }
-                .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                if !controller.status.isEmpty {
-                    HStack(spacing: 8) {
-                        Image(systemName: statusIcon).foregroundColor(statusColor)
-                        Text(controller.status).foregroundColor(.secondary)
-                    }
-                }
+                // Steps that come after Connect, each confirmed on screen.
+                if picked == .g6 && pickedIsConnected { G6SetupRows() }
 
                 // Optional push to Dexcom Share, any direct sensor including Libre 3.
                 // Last, because readings have to come in before they can go out.
@@ -174,11 +93,9 @@ struct SettingsView: View {
             if !loadedPick {
                 loadedPick = true
                 picked = settings.inputSource
-                syncSensorToPick()
             }
         }
-        .onChange(of: picked) { _ in syncSensorToPick() }
-        .onChange(of: settings.sensorTypeRaw) { _ in syncPickToSensor() }
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: settings.shareUploadOn) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.shareUsername) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.sharePassword) { _ in controller.refreshUpload(from: settings) }
@@ -192,6 +109,139 @@ struct SettingsView: View {
             .disableAutocorrection(true)
         SecureField("Dexcom password", text: $settings.sharePassword)
         Toggle("Outside the US", isOn: $settings.shareOutsideUS)
+    }
+
+    /// The details the picked source needs before Connect.
+    @ViewBuilder private var sourceFields: some View {
+        if picked == .nightscout {
+            TextField("Nightscout URL", text: $settings.nightscoutURL)
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+                .keyboardType(.URL)
+                .onAppear {
+                    if settings.nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty {
+                        settings.nightscoutURL = "https://"
+                    }
+                }
+            TextField("Token (optional)", text: $settings.nightscoutToken)
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+            Picker("Show as", selection: Binding(
+                get: { settings.nightscoutSensor },
+                set: { settings.nightscoutSensor = $0 }
+            )) {
+                ForEach(SensorType.allCases) { Text($0.displayName).tag($0) }
+            }
+        }
+
+        if picked == .dexcomShare { shareLogin }
+
+        if picked == .libreLinkUp {
+            TextField("LibreLinkUp email", text: $settings.libreEmail)
+                .textInputAutocapitalization(.never)
+                .disableAutocorrection(true)
+                .keyboardType(.emailAddress)
+            SecureField("LibreLinkUp password", text: $settings.librePassword)
+            Toggle("Outside the US", isOn: $settings.libreOutsideUS)
+            Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
+        }
+
+        if picked == .libre3 {
+            if let c = settings.libreCredentials {
+                LabeledRow(title: "Sensor", value: c.serial)
+                LabeledRow(title: "BLE", value: c.bleMAC)
+                Button("Rescan sensor") { libreNFC.scan() }
+                Button("Forget sensor", role: .destructive) { settings.libreCredentials = nil }
+            } else {
+                Button("Scan sensor (tap with NFC)") { libreNFC.scan() }
+                    .disabled(!libreNFC.isAvailable)
+            }
+            if !libreNFC.status.isEmpty {
+                Text(libreNFC.status).font(.footnote).foregroundColor(.secondary)
+            }
+            LabeledRow(title: "Sensor Started", value: insertion)
+            LabeledRow(title: "Sensor Expires", value: expiry)
+        }
+
+        if picked == .g4 {
+            TextField("Receiver serial", text: $settings.g4Serial)
+                .textInputAutocapitalization(.characters)
+                .disableAutocorrection(true)
+                .disabled(pickedIsConnected)
+            Text("Start new sensors on the G4 receiver itself. Keep it on and close to the phone.")
+                .font(.footnote).foregroundColor(.secondary)
+        }
+
+        if picked == .g6 {
+            TextField("Transmitter serial (6 characters)", text: $settings.transmitterID)
+                .textInputAutocapitalization(.characters)
+                .disableAutocorrection(true)
+                .disabled(pickedIsConnected)
+        }
+
+        if picked == .g7 {
+            Text("The direct G7 connection isn't finished, so Connect is off. A G7 can still come in through Dexcom Share or Nightscout.")
+                .font(.footnote).foregroundColor(.secondary)
+        }
+    }
+
+    @ViewBuilder private var connectRows: some View {
+        Button {
+            hideKeyboard()
+            haptics.impactOccurred(); haptics.prepare()
+            if !pickedIsConnected {
+                connecting = true
+                settings.inputSource = picked
+                controller.configure(from: settings)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
+            } else {
+                settings.inputSource = .off
+                controller.configure(from: settings)
+            }
+        } label: {
+            Text(connectLabel).bold()
+        }
+        .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
+        .disabled(!pickedIsConnected && missing != nil)
+        .opacity(!pickedIsConnected && missing != nil ? 0.4 : 1)
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+        if !pickedIsConnected, let m = missing, !m.isEmpty {
+            Text(m).font(.footnote).foregroundColor(.secondary)
+        }
+        // The G6 shows its own steps in place of this one line.
+        if !controller.status.isEmpty && !(picked == .g6 && pickedIsConnected) {
+            HStack(spacing: 8) {
+                Image(systemName: statusIcon).foregroundColor(statusColor)
+                Text(controller.status).foregroundColor(.secondary)
+            }
+        }
+    }
+
+    private var connectLabel: String {
+        if connecting { return "Connecting\u{2026}" }
+        if !pickedIsConnected { return "Connect" }
+        return picked == .g6 && controller.link != .paired ? "Cancel" : "Disconnect"
+    }
+
+    /// What is still needed before Connect can do anything, or nil when ready.
+    private var missing: String? {
+        func blank(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespaces).isEmpty }
+        switch picked {
+        case .off: return "Choose an input source."
+        case .nightscout:
+            let u = settings.nightscoutURL.trimmingCharacters(in: .whitespaces)
+            return u.isEmpty || u == "https://" || u == "http://" ? "Enter your Nightscout address." : nil
+        case .dexcomShare:
+            return blank(settings.shareUsername) || settings.sharePassword.isEmpty ? "Enter your Dexcom login." : nil
+        case .libreLinkUp:
+            return blank(settings.libreEmail) || settings.librePassword.isEmpty ? "Enter your LibreLinkUp login." : nil
+        case .libre3: return settings.libreCredentials == nil ? "Scan your sensor first." : nil
+        case .g4: return blank(settings.g4Serial) ? "Enter the receiver serial." : nil
+        case .g6:
+            let n = settings.transmitterID.trimmingCharacters(in: .whitespaces).count
+            return n == 6 ? nil : "Enter the 6 character serial from the back of the transmitter."
+        case .g7: return ""
+        }
     }
 
     private var pickedIsConnected: Bool {
@@ -209,27 +259,6 @@ struct SettingsView: View {
         return t
     }
 
-    /// Picking G4, G6 or G7 sets the pairing and transmitter screens to match.
-    private func syncSensorToPick() {
-        switch picked {
-        case .g4: if settings.sensorType != .g4 { settings.sensorType = .g4 }
-        case .g6: if settings.sensorType != .g6 { settings.sensorType = .g6 }
-        case .g7: if settings.sensorType != .g7 { settings.sensorType = .g7 }
-        default: break
-        }
-    }
-
-    /// Changing the model on the pairing screen moves the dropdown to match.
-    private func syncPickToSensor() {
-        guard isDexcomSensor else { return }
-        switch settings.sensorType {
-        case .g4: picked = .g4
-        case .g6: picked = .g6
-        case .g7: picked = .g7
-        default: break
-        }
-    }
-
     /// Reads the build straight from the bundle, so it bumps itself every build.
     static var appVersion: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
@@ -238,7 +267,6 @@ struct SettingsView: View {
     }
 
     private var isDirectSensor: Bool { [.g4, .g6, .g7, .libre3].contains(picked) }
-    private var isDexcomSensor: Bool { [.g4, .g6, .g7].contains(picked) }
 
     private var statusIcon: String {
         let s = controller.status.lowercased()

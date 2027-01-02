@@ -43,6 +43,7 @@ struct GlucoseMirrorApp: App {
                     store.onNewReading = { [weak store] reading in
                         WatchLink.shared.send(store?.readings ?? [])
                         AlertEngine.shared.evaluate(value: reading.value, at: reading.date, settings: settings)
+                        AlertEngine.shared.armNoData(after: reading.date, settings: settings)
                         LiveActivityController.shared.push(value: reading.value, trendRaw: reading.trend.rawValue,
                                                            date: reading.date, low: settings.low, high: settings.high,
                                                            enabled: settings.liveActivityOn)
@@ -62,6 +63,7 @@ struct GlucoseMirrorApp: App {
                 }
                 .onChange(of: settings.watchGraphHeight) { _ in WatchLink.shared.setGraphHeight(settings.watchGraphHeight) }
                 .onChange(of: settings.watchDefaultHours) { _ in WatchLink.shared.setDefaultView(settings.watchDefaultHours) }
+                .modifier(NoDataWatcher(settings: settings, store: store))
                 .onChange(of: settings.inputSourceRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
                 .onChange(of: settings.nightscoutSensorRaw) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
                 .onChange(of: settings.transmitterID) { _ in WatchLink.shared.setSensor(settings.displaySensor.rawValue); saveShareAndReloadWidget() }
@@ -85,6 +87,20 @@ struct GlucoseMirrorApp: App {
                              urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh,
                              label: settings.displaySensor.rawValue)
     }
+}
+
+/// Re-sets the "no readings" alert when its settings or the source change.
+struct NoDataWatcher: ViewModifier {
+    @ObservedObject var settings: AppSettings
+    let store: GlucoseStore
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: settings.noDataOn) { _ in arm() }
+            .onChange(of: settings.noDataMinutes) { _ in arm() }
+            .onChange(of: settings.alertsEnabled) { _ in arm() }
+            .onChange(of: settings.inputSourceRaw) { _ in arm() }
+    }
+    private func arm() { AlertEngine.shared.armNoData(after: store.latest?.date, settings: settings) }
 }
 
 /// Red banner shown across the top when an alarm is sounding, with a Silence button.

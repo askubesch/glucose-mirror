@@ -39,6 +39,24 @@ final class DexcomG6Source: NSObject, GlucoseSource {
 
     /// Real session start reported by the transmitter, nil when none is running.
     var onSession: ((Date?) -> Void)?
+    /// Setup progress for the screen.
+    var onLink: ((SensorLink) -> Void)?
+    var onSessionState: ((SensorSession) -> Void)?
+    var onStartResult: ((String?) -> Void)?   // nil means accepted
+    private var isPaired = false
+    private var hold = false     // an error or the Pair prompt stays up until it's resolved
+    private func link(_ l: SensorLink) { DispatchQueue.main.async { self.onLink?(l) } }
+    private func session(_ s: SensorSession) {
+        if pendingStart && s != .starting { return }
+        DispatchQueue.main.async { self.onSessionState?(s) }
+    }
+
+    /// The transmitter sleeps between readings. Once it has paired, looking for
+    /// its next wake is normal and must not show as starting over.
+    private func progress(_ l: SensorLink, _ text: String) {
+        guard !isPaired && !hold else { return }
+        status(text); link(l)
+    }
 
     // Dexcom CGM service and its characteristics (CGMBLEKit UUIDs).
     private let advertServiceUUID = CBUUID(string: "FEBC")
@@ -85,7 +103,7 @@ final class DexcomG6Source: NSObject, GlucoseSource {
 
     private func beginScan() {
         guard central?.state == .poweredOn else { return }
-        status("Scanning…")
+        progress(.searching, "Looking for the transmitter…")
         log("Scanning for the transmitter")
         central?.scanForPeripherals(withServices: [advertServiceUUID], options: nil)
     }
@@ -131,10 +149,12 @@ extension DexcomG6Source: CBCentralManagerDelegate {
             log("Bluetooth on")
             beginScan()
         case .poweredOff:
-            status("Turn Bluetooth on")
+            isPaired = false
+            status("Turn Bluetooth on"); link(.failed("Bluetooth is off. Turn it on in Control Center."))
             log("Bluetooth off")
         case .unauthorized:
             status("Allow Bluetooth for Gluco in Settings")
+            link(.failed("Gluco isn't allowed to use Bluetooth. Turn it on in the iPhone Settings app under Gluco."))
             log("Bluetooth not allowed")
         default:
             log("Bluetooth state: \(central.state.rawValue)")
@@ -152,14 +172,20 @@ extension DexcomG6Source: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name ?? ""
-        // Match the specific transmitter when we can; otherwise take the Dexcom device.
+        // Only this serial's transmitter. Another one nearby would just reject us.
         let isMine = name.caseInsensitiveCompare(expectedName) == .orderedSame
-        guard isMine || name.lowercased().hasPrefix("dexcom") else { return }
+        guard isMine else {
+            if name.lowercased().hasPrefix("dexcom") {
+                log("Saw \(name), waiting for \(expectedName)")
+                progress(.otherFound(name), "Found \(name), not \(expectedName)")
+            }
+            return
+        }
         log("Found \(name)")
         central.stopScan()
         self.peripheral = peripheral
         peripheral.delegate = self
-        status("Connecting…")
+        progress(.connecting, "Connecting…")
         central.connect(peripheral, options: nil)
     }
 
@@ -172,6 +198,10 @@ extension DexcomG6Source: CBCentralManagerDelegate {
                         error: Error?) {
         log("Disconnected\(error != nil ? ": \(error!.localizedDescription)" : "")")
         authChar = nil; controlChar = nil
+        if let e = error as? CBError, e.code == .peerRemovedPairingInformation {
+            isPaired = false; hold = true
+            link(.failed("The iPhone is holding an old pairing. In the iPhone Settings app, open Bluetooth, tap the i next to \(expectedName), and choose Forget This Device."))
+        }
         // The transmitter sleeps between readings; scan again for the next wake.
         beginScan()
     }
@@ -206,7 +236,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
         }
         guard let auth = authChar else { log("Auth characteristic missing"); return }
         // Begin the authentication handshake.
-        status("Authenticating…")
+        progress(.connecting, "Authenticating…")
         peripheral.setNotifyValue(true, for: auth)
         singleUseToken = Data((0..<8).map { _ in UInt8.random(in: 0...255) })
         var msg = Data([0x01]); msg.append(singleUseToken); msg.append(0x02)  // AuthRequest
@@ -216,7 +246,20 @@ extension DexcomG6Source: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
                     error: Error?) {
-        if let e = error { log("Notify error: \(e.localizedDescription)") }
+        if let e = error { log("Notify error: \(e.localizedDescription)"); notePairingError(e) }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic,
+                    error: Error?) {
+        if let e = error { log("Write error: \(e.localizedDescription)"); notePairingError(e) }
+    }
+
+    /// The transmitter refuses control messages until iOS has paired with it.
+    private func notePairingError(_ e: Error) {
+        guard let att = e as? CBATTError,
+              att.code == .insufficientAuthentication || att.code == .insufficientEncryption else { return }
+        isPaired = false; hold = true
+        status("Waiting for you to tap Pair"); link(.pairing)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic,
@@ -242,11 +285,15 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 // The G6 reports success as a nonzero value (commonly 2);
                 // only 0 is a real rejection.
                 if authed == 0 {
+                    isPaired = false; hold = true
                     status("Authentication rejected")
+                    link(.failed("The transmitter rejected this serial. Tap Cancel and check all 6 characters."))
                     log("Authentication rejected by the transmitter. Check the serial.")
                     return
                 }
                 if bonded != 1 {
+                    isPaired = false; hold = true
+                    status("Waiting for you to tap Pair"); link(.pairing)
                     log("Requesting bond (expect an iOS pairing prompt)")
                     peripheral.writeValue(Data([0x06, 0x19]), for: characteristic, type: .withResponse) // KeepAlive 25s
                     peripheral.writeValue(Data([0x07]), for: characteristic, type: .withResponse)       // BondRequest
@@ -260,6 +307,9 @@ extension DexcomG6Source: CBPeripheralDelegate {
         }
 
         if characteristic.uuid == controlUUID {
+            // A control reply only arrives over a paired link, so this confirms it.
+            isPaired = true; hold = false
+            link(.paired)
             switch opcode {
             case 0x4f, 0x31:   // glucose response (G6 / older), same layout
                 parseGlucose(data)
@@ -277,6 +327,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
                     let date: Date? = active ? Date().addingTimeInterval(-Double(dexNow - started)) : nil
                     log(active ? "Session age \((dexNow - started) / 3600) hours" : "No sensor session running")
                     DispatchQueue.main.async { self.onSession?(date) }
+                    if !active { session(.none) }
                 }
             case 0x29:         // SessionStopRx: [29][status][received]...
                 log("Session stop response: status=\(data.count > 1 ? data[1] : 255) received=\(data.count > 2 ? data[2] : 255)")
@@ -292,12 +343,15 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 // 1, 5 and 6 are all accepted (5 and 6 are the G6 forms).
                 if st == 0 && [1, 5, 6].contains(received) {
                     status("Sensor started, warming up")
+                    session(.warmup)
+                    DispatchQueue.main.async { self.onSession?(Date()); self.onStartResult?(nil) }
                     log("Sensor session started. Warmup is about 2 hours.")
                 } else {
                     let why = received == 2 ? "a session is already running"
                             : received == 3 ? "invalid request"
                             : received == 4 ? "transmitter clock error" : "code \(received)"
                     status("Start not accepted: \(why)")
+                    DispatchQueue.main.async { self.onStartResult?("The transmitter answered: \(why).") }
                     log("Transmitter did not accept the start: \(why)")
                 }
                 requestGlucose()
@@ -326,6 +380,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
         pendingCode = code
         log("Start new sensor requested")
         status("Starting new sensor…")
+        session(.starting)
         if let p = peripheral { central?.cancelPeripheralConnection(p) } else { beginScan() }
     }
 
@@ -379,14 +434,21 @@ extension DexcomG6Source: CBPeripheralDelegate {
         let state = data[12]
         if [0x06, 0x07, 0x0e].contains(state) {
             publish(glucose: value, trendByte: trend)
+            session(.running)
         } else {
             log("No usable glucose, sensor state \(state)")
             switch state {
-            case 0x01: status("No sensor session running")
-            case 0x02: status("Sensor warming up")
-            case 0x04, 0x05: status("Sensor needs a fingerstick calibration")
-            case 0x0b, 0x0c, 0x0f, 0x10, 0x11: status("Sensor failed or session ended")
-            default: status("Sensor has no reading right now")
+            case 0x01: status("No sensor session running"); session(.none)
+            case 0x02: status("Sensor warming up"); session(.warmup)
+            case 0x04, 0x05:
+                status("Sensor needs a fingerstick calibration")
+                session(.ended("It was started without a code, so it's waiting for a fingerstick calibration. Starting it again with its code avoids that."))
+            case 0x0b, 0x0c, 0x0f, 0x10, 0x11:
+                status("Sensor failed or session ended")
+                session(.ended("The transmitter says this sensor failed or its session ended (state \(state))."))
+            default:
+                status("Sensor has no reading right now")
+                session(.paused("The sensor is having trouble (state \(state)). This often clears by itself."))
             }
         }
         // Then ask when this session started, for Insertion Time.

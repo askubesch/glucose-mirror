@@ -27,14 +27,6 @@ enum SensorType: String, CaseIterable, Identifiable {
         case .libre3plus:   return "Libre 3+"
         }
     }
-    var pairingHint: String {
-        switch self {
-        case .g4: return "Keep the G4 Share receiver nearby and powered on, cradled with the transmitter."
-        case .g6: return "Enter the transmitter serial number from the back of the transmitter."
-        case .g7: return "Hold the phone near a freshly applied sensor and enter the 4-digit sensor code."
-        case .libre3plus: return "Scan the sensor with NFC in the Libre section, then keep Bluetooth on."
-        }
-    }
 }
 
 enum InputSource: String, CaseIterable, Identifiable {
@@ -75,6 +67,9 @@ final class AppSettings: ObservableObject {
     // What the sensor label reads when the data is coming from Nightscout.
     @Published var nightscoutSensorRaw: String { didSet { d.set(nightscoutSensorRaw, forKey: "nightscoutSensorRaw") } }
     @Published var transmitterID: String { didSet { d.set(transmitterID, forKey: "transmitterID") } }
+    // Each Dexcom keeps its own number, so switching never mixes them up.
+    @Published var g4Serial: String { didSet { d.set(g4Serial, forKey: "g4Serial") } }
+    @Published var g7Code: String { didSet { d.set(g7Code, forKey: "g7Code") } }
     @Published var g6SensorCode: String { didSet { d.set(g6SensorCode, forKey: "g6SensorCode") } }
     @Published var liveActivityOn: Bool { didSet { d.set(liveActivityOn, forKey: "liveActivityOn") } }
     @Published var alertsEnabled: Bool { didSet { d.set(alertsEnabled, forKey: "alertsEnabled") } }
@@ -105,6 +100,9 @@ final class AppSettings: ObservableObject {
     @Published var highRepeat: Int { didSet { d.set(highRepeat, forKey: "highRepeat") } }
     @Published var urgentHighFor: Int { didSet { d.set(urgentHighFor, forKey: "urgentHighFor") } }
     @Published var urgentHighRepeat: Int { didSet { d.set(urgentHighRepeat, forKey: "urgentHighRepeat") } }
+    // Alert when readings stop arriving.
+    @Published var noDataOn: Bool { didSet { d.set(noDataOn, forKey: "noDataOn") } }
+    @Published var noDataMinutes: Int { didSet { d.set(noDataMinutes, forKey: "noDataMinutes") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
     @Published var greenInRange: Bool { didSet { d.set(greenInRange, forKey: "greenInRange") } }
     @Published var greenInRangeLight: Bool { didSet { d.set(greenInRangeLight, forKey: "greenInRangeLight") } }
@@ -156,6 +154,10 @@ final class AppSettings: ObservableObject {
         sensorTypeRaw = d.object(forKey: "sensorTypeRaw") as? String ?? SensorType.g6.rawValue
         nightscoutSensorRaw = d.object(forKey: "nightscoutSensorRaw") as? String ?? SensorType.g6.rawValue
         transmitterID = d.object(forKey: "transmitterID") as? String ?? ""
+        let oldID = d.object(forKey: "transmitterID") as? String ?? ""
+        let oldType = d.object(forKey: "sensorTypeRaw") as? String ?? ""
+        g4Serial = d.object(forKey: "g4Serial") as? String ?? (oldType == "G4" ? oldID : "")
+        g7Code = d.object(forKey: "g7Code") as? String ?? (oldType == "G7" ? oldID : "")
         g6SensorCode = d.object(forKey: "g6SensorCode") as? String ?? ""
         liveActivityOn = d.object(forKey: "liveActivityOn") as? Bool ?? false
         alertsEnabled = d.object(forKey: "alertsEnabled") as? Bool ?? false
@@ -182,6 +184,8 @@ final class AppSettings: ObservableObject {
         highRepeat = d.object(forKey: "highRepeat") as? Int ?? 60
         urgentHighFor = d.object(forKey: "urgentHighFor") as? Int ?? 0
         urgentHighRepeat = d.object(forKey: "urgentHighRepeat") as? Int ?? 30
+        noDataOn = d.object(forKey: "noDataOn") as? Bool ?? false
+        noDataMinutes = d.object(forKey: "noDataMinutes") as? Int ?? 20
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true
         greenInRange = d.object(forKey: "greenInRange") as? Bool ?? false
         greenInRangeLight = d.object(forKey: "greenInRangeLight") as? Bool ?? false
