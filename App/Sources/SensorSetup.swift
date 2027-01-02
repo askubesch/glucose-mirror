@@ -27,7 +27,7 @@ enum SensorSession: Equatable {
 /// A fingerstick on its way to the transmitter, and what came of it.
 enum CalibrationState: Equatable {
     case idle
-    case waiting(Int)
+    case waiting(Int, Date)           // value, and when the fingerstick was taken
     case accepted(Int, needsSecond: Bool)
     case failed(String)
 }

@@ -1,11 +1,10 @@
 import AVFoundation
 import UIKit
 
-/// Keeps Gluco running after you leave it, for sources that have to go and
-/// fetch readings (Nightscout, Dexcom Share, LibreLinkUp, the G4 receiver).
-/// iOS pauses an app within seconds of leaving it unless it is playing audio,
-/// so this loops a silent track that mixes with whatever else is playing.
-/// Direct G6, G7 and Libre 3 are woken by Bluetooth and don't need it.
+/// Keeps Gluco running after you leave it, whatever the source. iOS pauses an
+/// app within seconds of leaving it unless it is playing audio, so this loops a
+/// silent track that mixes with whatever else is playing. Bluetooth alone can
+/// wake a paused app, but it scans less often then and can miss a reading.
 final class BackgroundKeeper {
     static let shared = BackgroundKeeper()
 

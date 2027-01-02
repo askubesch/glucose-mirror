@@ -98,8 +98,9 @@ struct G6SetupRows: View {
                    value: controller.lastCalibrated.map { SettingsView.fmt.string(from: $0) } ?? "None")
         switch controller.calibration {
         case .idle: EmptyView()
-        case .waiting(let v):
-            StepRow(.working, "Calibration \(v) waiting to send", "It goes out the next time the transmitter wakes, within about 5 minutes.")
+        case .waiting(let v, let taken):
+            StepRow(.working, "Calibration \(v) saved, waiting to send",
+                    "Taken \(SettingsView.fmt.string(from: taken)). Gluco keeps trying each time the transmitter wakes, for up to an hour, and sends the time with it.")
         case .accepted(let v, let second):
             StepRow(second ? .action : .done, "Calibration \(v) accepted", second ? "The transmitter wants a second fingerstick." : nil)
         case .failed(let why):

@@ -45,7 +45,16 @@ final class DexcomG6Source: NSObject, GlucoseSource {
     var onStartResult: ((String?) -> Void)?   // nil means accepted
     var onCalibration: ((CalibrationState) -> Void)?
     var onLastCalibrated: ((Date?) -> Void)?
-    private var pendingCal: (value: Int, taken: Date)?
+    /// Saved to the phone until the transmitter answers, so closing Gluco or a
+    /// missed wake never loses a fingerstick.
+    private var pendingCal: (value: Int, taken: Date)? {
+        didSet {
+            let d = UserDefaults.standard
+            if let c = pendingCal { d.set(["value": c.value, "taken": c.taken] as [String: Any], forKey: calKey) }
+            else { d.removeObject(forKey: calKey) }
+        }
+    }
+    private var calKey: String { "pendingCalibration.g6." + transmitterID }
     private var dexNowSeen: UInt32 = 0
     private var sessionStartSeen: UInt32 = .max
     private func calibration(_ c: CalibrationState) { DispatchQueue.main.async { self.onCalibration?(c) } }
@@ -86,6 +95,11 @@ final class DexcomG6Source: NSObject, GlucoseSource {
 
     func start(into store: GlucoseStore) {
         self.store = store
+        if let c = UserDefaults.standard.dictionary(forKey: calKey),
+           let v = c["value"] as? Int, let t = c["taken"] as? Date {
+            pendingCal = (v, t)
+            calibration(.waiting(v, t))
+        }
         log("Starting Bluetooth, looking for \(expectedName)")
         // Restore identifier lets iOS relaunch us for the transmitter in the background.
         central = CBCentralManager(delegate: self, queue: nil,
@@ -343,12 +357,14 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 let result = data.count > 2 ? data[2] : 255
                 log("Calibration response: \(result)")
                 let value = pendingCal?.value ?? 0
-                pendingCal = nil
+                // Not ready yet: keep it and try again at the next wake.
+                if result != 0x0e { pendingCal = nil }
                 switch result {
                 case 0x00, 0x06, 0x0d: calibration(.accepted(value, needsSecond: result == 0x06))
-                case 0x08: calibration(.failed("The transmitter rejected \(value). Wash your hands, take a new fingerstick, and try again."))
+                case 0x08: calibration(.failed("The transmitter received \(value) and rejected it. Its readings were not changed."))
                 case 0x0b: calibration(.failed("The sensor is stopped, so it can't be calibrated."))
-                case 0x0e: calibration(.failed("The sensor isn't ready to be calibrated yet."))
+                case 0x0e:
+                    if let c = pendingCal { calibration(.waiting(c.value, c.taken)) }
                 default:   calibration(.failed("The transmitter answered with code \(result)."))
                 }
                 requestLastCalibration()
@@ -408,6 +424,8 @@ extension DexcomG6Source: CBPeripheralDelegate {
         pendingStart = true
         stopSent = false
         pendingCode = code
+        // A fingerstick meant for the old sensor must not reach the new one.
+        if pendingCal != nil { pendingCal = nil; calibration(.idle) }
         log("Start new sensor requested")
         status("Starting new sensor…")
         session(.starting)
@@ -417,22 +435,23 @@ extension DexcomG6Source: CBPeripheralDelegate {
     /// Queue a fingerstick. It goes out the next time the transmitter wakes.
     func calibrate(_ value: Int) {
         guard (40...400).contains(value) else { return }
-        pendingCal = (value, Date())
-        calibration(.waiting(value))
+        let now = Date()
+        pendingCal = (value, now)
+        calibration(.waiting(value, now))
         log("Calibration \(value) waiting for the transmitter")
     }
 
     private func sendCalibration(dexNow: UInt32, active: Bool) {
         guard let control = controlChar, let cal = pendingCal else { return }
         let age = Date().timeIntervalSince(cal.taken)
-        guard active else {
-            pendingCal = nil; calibration(.failed("No sensor is running, so it wasn't sent.")); return
-        }
-        guard age < 10 * 60 else {
+        // The message carries the time of the fingerstick, so a late one is
+        // matched to when it was taken. One hour is the limit xDrip uses.
+        guard age < 60 * 60 else {
             pendingCal = nil
-            calibration(.failed("The transmitter didn't wake in time and that fingerstick is too old now. Nothing was sent. Take a new one."))
+            calibration(.failed("The \(cal.value) fingerstick couldn't reach the transmitter within an hour, so it was not sent. The transmitter's readings were not changed."))
             return
         }
+        guard active else { return }      // keep it until a sensor is running
         var msg = Data([0x34])            // CalibrateGlucoseTx
         msg.append(UInt8(cal.value & 0xFF)); msg.append(UInt8(cal.value >> 8))
         appendUInt32(&msg, dexNow - UInt32(max(0, age)))   // when the fingerstick was taken
