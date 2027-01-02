@@ -3,7 +3,7 @@ import Foundation
 /// Pulls real readings from a Nightscout site over the internet. Great for
 /// living with the app before switching to direct sensor reading. Needs wifi
 /// or cellular; shows the last reading as stale when offline.
-final class NightscoutSource: GlucoseSource {
+final class NightscoutSource: FetchingSource {
     let displayName = "Nightscout"
 
     private let base: String
@@ -29,6 +29,8 @@ final class NightscoutSource: GlucoseSource {
             self?.fetch()
         }
     }
+
+    func refresh() { fetch() }
 
     func stop() {
         timer?.invalidate()

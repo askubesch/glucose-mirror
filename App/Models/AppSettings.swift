@@ -97,6 +97,8 @@ final class AppSettings: ObservableObject {
     @Published var urgentHighFor: Int { didSet { d.set(urgentHighFor, forKey: "urgentHighFor") } }
     @Published var urgentHighRepeat: Int { didSet { d.set(urgentHighRepeat, forKey: "urgentHighRepeat") } }
     // Alert when readings stop arriving.
+    // Use the G6 transmitter's 5 minute wake to refresh internet sources.
+    @Published var wakeWithG6: Bool { didSet { d.set(wakeWithG6, forKey: "wakeWithG6") } }
     @Published var noDataOn: Bool { didSet { d.set(noDataOn, forKey: "noDataOn") } }
     @Published var noDataMinutes: Int { didSet { d.set(noDataMinutes, forKey: "noDataMinutes") } }
     @Published var colorByRange: Bool { didSet { d.set(colorByRange, forKey: "colorByRange") } }
@@ -178,6 +180,7 @@ final class AppSettings: ObservableObject {
         highRepeat = d.object(forKey: "highRepeat") as? Int ?? 60
         urgentHighFor = d.object(forKey: "urgentHighFor") as? Int ?? 0
         urgentHighRepeat = d.object(forKey: "urgentHighRepeat") as? Int ?? 30
+        wakeWithG6 = d.object(forKey: "wakeWithG6") as? Bool ?? false
         noDataOn = d.object(forKey: "noDataOn") as? Bool ?? false
         noDataMinutes = d.object(forKey: "noDataMinutes") as? Int ?? 20
         colorByRange = d.object(forKey: "colorByRange") as? Bool ?? true

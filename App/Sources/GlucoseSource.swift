@@ -8,3 +8,8 @@ protocol GlucoseSource: AnyObject {
     func start(into store: GlucoseStore)
     func stop()
 }
+
+/// A source that has to go and fetch its readings, and can be told to do it now.
+protocol FetchingSource: GlucoseSource {
+    func refresh()
+}

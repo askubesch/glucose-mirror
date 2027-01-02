@@ -61,6 +61,8 @@ struct SettingsView: View {
                 sourceFields
                 connectRows
 
+                if [.nightscout, .dexcomShare, .libreLinkUp].contains(picked) { wakeRows }
+
                 // Steps that come after Connect, each confirmed on screen.
                 if picked == .g6 && pickedIsConnected { G6SetupRows() }
 
@@ -96,10 +98,36 @@ struct SettingsView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .onChange(of: settings.wakeWithG6) { _ in controller.refreshWake(from: settings) }
+        .onChange(of: settings.transmitterID) { _ in controller.refreshWake(from: settings) }
         .onChange(of: settings.shareUploadOn) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.shareUsername) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.sharePassword) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.shareOutsideUS) { _ in controller.refreshUpload(from: settings) }
+    }
+
+    /// Keeps an internet source updating in the background.
+    @ViewBuilder private var wakeRows: some View {
+        Toggle("Update in background with my G6", isOn: $settings.wakeWithG6)
+        if settings.wakeWithG6 {
+            TextField("Transmitter serial (6 characters)", text: $settings.transmitterID)
+                .textInputAutocapitalization(.characters)
+                .disableAutocorrection(true)
+            switch controller.wakeState {
+            case .off:
+                Text(pickedIsConnected ? "Enter the serial of the transmitter you're wearing." : "Starts when you press Connect.")
+                    .font(.footnote).foregroundColor(.secondary)
+            case .looking:
+                StepRow(.working, "Looking for your transmitter", "Keep Gluco open until it's found. It can take about 5 minutes.")
+            case .ready:
+                StepRow(.done, "Waking with your transmitter",
+                        controller.lastWake.map { "Last woke \(Self.fmt.string(from: $0))" } ?? "Waiting for its next wake, within about 5 minutes.")
+            case .bluetoothOff:
+                StepRow(.problem, "Bluetooth is off or not allowed for Gluco", nil)
+            }
+            Text("Your Dexcom app stays in charge of the transmitter. Gluco only notices when it wakes.")
+                .font(.footnote).foregroundColor(.secondary)
+        }
     }
 
     /// The one Dexcom login, used to pull from Share or to push to it.

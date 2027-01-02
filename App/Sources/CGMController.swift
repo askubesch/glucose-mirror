@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 /// Owns whichever GlucoseSource is active and feeds the shared store.
 /// Prefers a direct Bluetooth connection to the transmitter. Nightscout is an
@@ -22,6 +23,10 @@ final class CGMController: ObservableObject {
     @Published private(set) var lastCalibrated: Date?
     @Published private(set) var status: String = ""
     @Published private(set) var log: [String] = []
+
+    @Published private(set) var wakeState: TransmitterWake.State = .off
+    @Published private(set) var lastWake: Date?
+    private var wake: TransmitterWake?
 
     private var source: GlucoseSource?
     private var uploader: DexcomShareUploader?
@@ -146,6 +151,43 @@ final class CGMController: ObservableObject {
                 : "Add this source's details in Settings, then Connect."
         }
         connectedInput = source == nil ? .off : settings.inputSource
+        refreshWake(from: settings)
+    }
+
+    /// Start or stop using the G6 transmitter to wake Gluco. Internet sources only.
+    func refreshWake(from settings: AppSettings) {
+        let serial = settings.transmitterID.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let want = settings.wakeWithG6 && serial.count == 6 && source is FetchingSource
+        if want, wake?.serial == serial { return }
+        wake?.stop(); wake = nil
+        wakeState = .off; lastWake = nil
+        guard want else { return }
+        let w = TransmitterWake(serial: serial)
+        w.onState = { [weak self, weak w] s in
+            guard let self = self, let w = w, self.wake === w else { return }
+            self.wakeState = s
+        }
+        w.onWake = { [weak self] in self?.fetchOnWake() }
+        wake = w
+        w.start()
+    }
+
+    /// Fetch now and again 20 seconds later, since a new reading takes a moment
+    /// to reach the internet. Asks iOS for the time to finish.
+    private func fetchOnWake() {
+        lastWake = Date()
+        let app = UIApplication.shared
+        var task = UIBackgroundTaskIdentifier.invalid
+        let end = {
+            guard task != .invalid else { return }
+            app.endBackgroundTask(task); task = .invalid
+        }
+        task = app.beginBackgroundTask(withName: "gluco.wake", expirationHandler: end)
+        (source as? FetchingSource)?.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            (self?.source as? FetchingSource)?.refresh()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: end)
+        }
     }
 
     /// Apply Share upload changes right away, without reconnecting the sensor.

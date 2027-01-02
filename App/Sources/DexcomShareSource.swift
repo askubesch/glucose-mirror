@@ -4,7 +4,7 @@ import Foundation
 /// followers. Needs a Dexcom account with Share turned on. This is an internet
 /// source, an alternative to Nightscout for when nothing is paired over
 /// Bluetooth. It logs in for a session, then polls the latest values.
-final class DexcomShareSource: NSObject, GlucoseSource {
+final class DexcomShareSource: NSObject, FetchingSource {
 
     let displayName = "Dexcom Share"
     var onStatus: ((String) -> Void)?
@@ -32,6 +32,8 @@ final class DexcomShareSource: NSObject, GlucoseSource {
         poll()
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in self?.poll() }
     }
+
+    func refresh() { poll() }
 
     func stop() { timer?.invalidate(); timer = nil }
 

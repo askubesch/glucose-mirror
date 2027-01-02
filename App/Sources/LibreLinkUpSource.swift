@@ -6,7 +6,7 @@ import CryptoKit
 /// Bluetooth and uploads to LibreView; this signs in as a follower and polls
 /// your latest values every minute. An internet source, like Nightscout or
 /// Dexcom Share, used when nothing is paired over Bluetooth.
-final class LibreLinkUpSource: NSObject, GlucoseSource {
+final class LibreLinkUpSource: NSObject, FetchingSource {
 
     let displayName = "FreeStyle Libre"
     var onStatus: ((String) -> Void)?
@@ -76,6 +76,8 @@ final class LibreLinkUpSource: NSObject, GlucoseSource {
     }
 
     // MARK: - Flow
+
+    func refresh() { poll() }
 
     private func poll() {
         if token != nil && patientId != nil {
