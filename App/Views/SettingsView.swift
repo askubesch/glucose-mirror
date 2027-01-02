@@ -53,32 +53,10 @@ struct SettingsView: View {
                     ForEach(InputSource.allCases.filter { $0 != .off }) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.menu)
-                Button {
-                    haptics.impactOccurred(); haptics.prepare()
-                    if controller.sourceName.isEmpty {
-                        connecting = true
-                        controller.configure(from: settings)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
-                    } else {
-                        settings.inputSource = .off
-                        controller.configure(from: settings)
-                    }
-                } label: {
-                    Text(connecting ? "Connecting…"
-                         : (controller.sourceName.isEmpty ? "Connect" : "Disconnect")).bold()
-                }
-                .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                if !controller.status.isEmpty {
-                    HStack(spacing: 8) {
-                        Image(systemName: statusIcon).foregroundColor(statusColor)
-                        Text(controller.status).foregroundColor(.secondary)
-                    }
-                }
             } header: {
                 Text("Input source")
             } footer: {
-                Text("Pick one source, then Connect. Only the source you pick is used, so they do not fight each other. Fill in its details in its section below. Disconnect stops it and uses nothing.")
+                Text("Pick your source here. Its fields appear below, and Connect is at the bottom.")
             }
 
             if settings.inputSource == .nightscout {
@@ -190,6 +168,35 @@ struct SettingsView: View {
                 LabeledRow(title: "Sensor Expires", value: expiry)
                 LabeledRow(title: "Last Calibration", value: "None")
             }
+            }
+
+            Section {
+                Button {
+                    haptics.impactOccurred(); haptics.prepare()
+                    if controller.sourceName.isEmpty {
+                        connecting = true
+                        controller.configure(from: settings)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
+                    } else {
+                        settings.inputSource = .off
+                        controller.configure(from: settings)
+                    }
+                } label: {
+                    Text(connecting ? "Connecting…"
+                         : (controller.sourceName.isEmpty ? "Connect" : "Disconnect")).bold()
+                }
+                .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                if !controller.status.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: statusIcon).foregroundColor(statusColor)
+                        Text(controller.status).foregroundColor(.secondary)
+                    }
+                }
+            } header: {
+                Text("Connect")
+            } footer: {
+                Text("Connect starts the source you picked above. Disconnect stops it and uses nothing.")
             }
 
             Section("Support") {

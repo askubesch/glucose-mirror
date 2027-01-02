@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "84.0"
-    CURRENT_PROJECT_VERSION: "66"
+    MARKETING_VERSION: "85.0"
+    CURRENT_PROJECT_VERSION: "67"
     CODE_SIGN_STYLE: Automatic
 targets:
   GlucoseMirror:
@@ -34,7 +34,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "63.0"
-        CFBundleVersion: "66"
+        CFBundleVersion: "67"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -80,7 +80,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "63.0"
-        CFBundleVersion: "66"
+        CFBundleVersion: "67"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.kubesch.glucosemirror
         UIDeviceFamily:
