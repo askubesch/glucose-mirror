@@ -66,6 +66,12 @@ struct SettingsView: View {
                 // Steps that come after Connect, each confirmed on screen.
                 if isG6 && pickedIsConnected { G6SetupRows() }
 
+                if picked == .g6app {
+                    shareLogin
+                    Text("This login fills in readings Gluco missed, from Dexcom Share. Share has to be on in the Dexcom app.")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
+
                 // Optional push to Dexcom Share, any direct sensor including Libre 3.
                 // Last, because readings have to come in before they can go out.
                 if isDirectSensor {
@@ -205,7 +211,7 @@ struct SettingsView: View {
                 .disableAutocorrection(true)
                 .disabled(pickedIsConnected)
             Text(picked == .g6app
-                 ? "Gluco listens while the Dexcom G6 app on this iPhone runs the transmitter. Start and calibrate sensors in that app. Missed readings are filled in from Nightscout or Dexcom Share if you've set one up."
+                 ? "Gluco listens while the Dexcom G6 app on this iPhone runs the transmitter. Start and calibrate sensors in that app."
                  : "Gluco runs the transmitter itself. Don't use this while the Dexcom G6 app is using it. Pick Dexcom G6 app instead.")
                 .font(.footnote).foregroundColor(.secondary)
         }

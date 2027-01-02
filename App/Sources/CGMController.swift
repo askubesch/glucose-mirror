@@ -197,27 +197,15 @@ final class CGMController: ObservableObject {
     private var shareFiller: DexcomShareSource?
 
     /// A direct sensor only gives what Gluco was there to hear. Fill the holes in
-    /// the last 24 hours from Nightscout, or Dexcom Share if that adds nothing.
+    /// the last 24 hours from Dexcom Share, where the Dexcom app uploads.
     func fillGaps(from settings: AppSettings, now: Bool = false) {
         guard [InputSource.g6app, .g4, .g6, .g7, .libre3].contains(connectedInput) else { return }
-        guard now || (Date().timeIntervalSince(lastFill) > 10 * 60 && store.gap(hours: 24) != nil) else { return }
-        lastFill = Date()
-        stayAwake(20)
-        let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !url.isEmpty, url != "https://", url != "http://" else { fillFromShare(settings); return }
-        NightscoutSource.fetchHistory(base: url, token: settings.nightscoutToken, count: 300,
-                                      since: Date().addingTimeInterval(-24 * 3600)) { [weak self, weak settings] past in
-            guard let self = self, let settings = settings else { return }
-            let n = self.store.fill(past, check: true)
-            if n > 0 { self.appendLog("Filled in \(n) readings from Nightscout") } else { self.fillFromShare(settings) }
-        }
-    }
-
-    private func fillFromShare(_ settings: AppSettings) {
-        // Nothing filled so far. Unless this does, wait longer before retrying.
-        lastFill = Date().addingTimeInterval(20 * 60)
         let user = settings.shareUsername.trimmingCharacters(in: .whitespaces)
         guard !user.isEmpty, !settings.sharePassword.isEmpty else { return }
+        guard now || (Date().timeIntervalSince(lastFill) > 10 * 60 && store.gap(hours: 24) != nil) else { return }
+        // Unless this fills something, wait longer before the next try.
+        lastFill = Date().addingTimeInterval(20 * 60)
+        stayAwake(20)
         let share = DexcomShareSource(username: user, password: settings.sharePassword, outsideUS: settings.shareOutsideUS)
         shareFiller = share
         share.fetchOnce { [weak self] past in
