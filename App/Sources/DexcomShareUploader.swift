@@ -1,5 +1,12 @@
 import Foundation
 
+/// Where the upload to Dexcom Share stands.
+enum ShareUploadState: Equatable {
+    case off, signingIn
+    case on(lastUpload: Date?)      // a date only once Dexcom has accepted a reading
+    case failed(String)
+}
+
 /// Pushes readings UP to Dexcom Share so they appear in the Dexcom Follow app.
 /// This is the publisher side of Share: sign in to your Dexcom account, make
 /// sure a receiver serial is assigned to it, then post each reading. Used while
@@ -10,7 +17,7 @@ import Foundation
 /// the same account can conflict, since both act as the publisher.
 final class DexcomShareUploader {
 
-    var onStatus: ((String) -> Void)?
+    var onState: ((ShareUploadState) -> Void)?
 
     private let username: String
     private let password: String
@@ -21,6 +28,7 @@ final class DexcomShareUploader {
     private var sessionId: String?
     private var assigned = false
     private var lastSentDate: Date?
+    private var lastCode = 0        // 0 when the server could not be reached
 
     init(username: String, password: String, outsideUS: Bool, receiverSN: String) {
         self.username = username
@@ -31,7 +39,7 @@ final class DexcomShareUploader {
             : "https://share2.dexcom.com/ShareWebServices/Services"
     }
 
-    private func status(_ s: String) { DispatchQueue.main.async { self.onStatus?(s) } }
+    private func report(_ s: ShareUploadState) { DispatchQueue.main.async { self.onState?(s) } }
 
     private func post(_ path: String, query: String? = nil, json: Any?, done: @escaping (Data?) -> Void) {
         var urlStr = base + "/" + path
@@ -46,6 +54,7 @@ final class DexcomShareUploader {
         else { req.httpBody = Data() }
         URLSession.shared.dataTask(with: req) { data, resp, _ in
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            self.lastCode = code
             done((200...299).contains(code) ? (data ?? Data()) : nil)
         }.resume()
     }
@@ -53,7 +62,9 @@ final class DexcomShareUploader {
     private func quoted(_ data: Data?) -> String? {
         guard let data = data, var s = String(data: data, encoding: .utf8) else { return nil }
         s = s.trimmingCharacters(in: CharacterSet(charactersIn: "\"\n\r "))
-        return s.isEmpty || s.contains(" ") ? nil : s
+        // Dexcom can answer a bad login with an id of all zeros.
+        if s.isEmpty || s.contains(" ") || s.allSatisfy({ $0 == "0" || $0 == "-" }) { return nil }
+        return s
     }
 
     /// Upload one reading, signing in and assigning the receiver on first use.
@@ -62,28 +73,45 @@ final class DexcomShareUploader {
         ensureSession { [weak self] sid in
             guard let self = self, let sid = sid else { return }
             self.postEGV(sid, value: value, trend: trend, date: date) { ok in
-                if ok { self.lastSentDate = date; self.status("Pushed to Dexcom Share") }
-                else { self.sessionId = nil }   // force re-login next time
+                if ok { self.lastSentDate = date; self.report(.on(lastUpload: Date())) }
+                else {
+                    self.sessionId = nil   // force re-login next time
+                    self.report(.failed("The last reading didn't upload. Gluco tries again with the next one."))
+                }
+            }
+        }
+    }
+
+    /// Check the login only. Does not touch which receiver the account uploads
+    /// from, so a Dexcom app that is uploading now is left alone.
+    func check(_ done: @escaping (String?) -> Void) {
+        signIn { sid, problem in DispatchQueue.main.async { done(sid == nil ? problem : nil) } }
+    }
+
+    private func signIn(_ done: @escaping (String?, String) -> Void) {
+        let fail = {
+            done(nil, self.lastCode == 0
+                 ? "Couldn't reach Dexcom. Check your internet and try again."
+                 : "Dexcom didn't accept this login. Check the username, password and Outside the US.")
+        }
+        post("General/AuthenticatePublisherAccount",
+             json: ["accountName": username, "password": password, "applicationId": appId]) { d in
+            guard let accountId = self.quoted(d) else { fail(); return }
+            self.post("General/LoginPublisherAccountById",
+                      json: ["accountId": accountId, "password": self.password, "applicationId": self.appId]) { d2 in
+                guard let sid = self.quoted(d2) else { fail(); return }
+                done(sid, "")
             }
         }
     }
 
     private func ensureSession(_ done: @escaping (String?) -> Void) {
         if let sid = sessionId, assigned { done(sid); return }
-        status("Signing in to Dexcom Share…")
-        post("General/AuthenticatePublisherAccount",
-             json: ["accountName": username, "password": password, "applicationId": appId]) { [weak self] d in
-            guard let self = self, let accountId = self.quoted(d) else {
-                self?.status("Dexcom Share upload sign-in failed."); done(nil); return
-            }
-            self.post("General/LoginPublisherAccountById",
-                      json: ["accountId": accountId, "password": self.password, "applicationId": self.appId]) { d2 in
-                guard let sid = self.quoted(d2) else {
-                    self.status("Dexcom Share upload sign-in failed."); done(nil); return
-                }
-                self.sessionId = sid
-                self.assignReceiver(sid) { self.assigned = true; done(sid) }
-            }
+        signIn { [weak self] sid, problem in
+            guard let self = self else { done(nil); return }
+            guard let sid = sid else { self.report(.failed(problem)); done(nil); return }
+            self.sessionId = sid
+            self.assignReceiver(sid) { self.assigned = true; done(sid) }
         }
     }
 

@@ -30,6 +30,8 @@ final class CGMController: ObservableObject {
 
     private var source: GlucoseSource?
     private var uploader: DexcomShareUploader?
+    @Published private(set) var uploadState: ShareUploadState = .off
+    private var uploadCheck: DexcomShareUploader?
     private var uploadCancellable: AnyCancellable?
 
     init(store: GlucoseStore) {
@@ -45,6 +47,8 @@ final class CGMController: ObservableObject {
         // Rebuild the Share upload hookup from scratch each time.
         uploadCancellable = nil
         uploader = nil
+        uploadCheck = nil
+        uploadState = settings.shareUploadOn ? .on(lastUpload: nil) : .off
         sensorStart = nil
         sensorLife = nil
         link = .idle; session = .unknown; startError = nil; lastContact = nil
@@ -232,9 +236,34 @@ final class CGMController: ObservableObject {
     }
 
     /// Apply Share upload changes right away, without reconnecting the sensor.
+    /// Sign in to Dexcom Share and, only if that works, turn uploading on.
+    func connectUpload(from settings: AppSettings) {
+        let c = DexcomShareUploader(username: settings.shareUsername.trimmingCharacters(in: .whitespaces),
+                                    password: settings.sharePassword,
+                                    outsideUS: settings.shareOutsideUS,
+                                    receiverSN: settings.shareUploadSerial)
+        uploadCheck = c
+        uploadState = .signingIn
+        c.check { [weak self, weak c, weak settings] problem in
+            guard let self = self, let settings = settings, let c = c, self.uploadCheck === c else { return }
+            self.uploadCheck = nil
+            if let p = problem { self.uploadState = .failed(p); return }
+            settings.shareUploadOn = true
+            self.refreshUpload(from: settings)
+        }
+    }
+
+    func disconnectUpload(from settings: AppSettings) {
+        uploadCheck = nil
+        settings.shareUploadOn = false
+        refreshUpload(from: settings)
+    }
+
     func refreshUpload(from settings: AppSettings) {
         uploadCancellable = nil
         uploader = nil
+        uploadCheck = nil
+        uploadState = settings.shareUploadOn ? .on(lastUpload: nil) : .off
         guard [InputSource.g4, .g6, .g7, .libre3].contains(connectedInput) else { return }
         startUploadIfNeeded(from: settings)
     }
@@ -247,10 +276,14 @@ final class CGMController: ObservableObject {
         guard settings.shareUploadOn,
               !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty,
               !settings.sharePassword.isEmpty else { return }
-        let up = DexcomShareUploader(username: settings.shareUsername,
+        let up = DexcomShareUploader(username: settings.shareUsername.trimmingCharacters(in: .whitespaces),
                                      password: settings.sharePassword,
                                      outsideUS: settings.shareOutsideUS,
                                      receiverSN: settings.shareUploadSerial)
+        up.onState = { [weak self, weak up] s in
+            guard let self = self, let up = up, self.uploader === up else { return }
+            self.uploadState = s
+        }
         uploader = up
         uploadCancellable = store.readingsPublisher
             .dropFirst()

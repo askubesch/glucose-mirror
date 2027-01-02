@@ -59,12 +59,6 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
 
                 sourceFields
-                connectRows
-
-                if [.nightscout, .dexcomShare, .libreLinkUp].contains(picked) { wakeRows }
-
-                // Steps that come after Connect, each confirmed on screen.
-                if isG6 && pickedIsConnected { G6SetupRows() }
 
                 if picked == .g6app {
                     shareLogin
@@ -72,12 +66,17 @@ struct SettingsView: View {
                         .font(.footnote).foregroundColor(.secondary)
                 }
 
+                if [.nightscout, .dexcomShare, .libreLinkUp].contains(picked) { wakeRows }
+
+                // Setup steps, each confirmed on screen once it's connected.
+                if isG6 && pickedIsConnected { G6SetupRows() }
+
+                // Connect is always the last thing for the source.
+                connectRows
+
                 // Optional push to Dexcom Share, any direct sensor including Libre 3.
-                // Last, because readings have to come in before they can go out.
-                if isDirectSensor {
-                    shareLogin
-                    Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
-                }
+                // Its own connection, so it has its own button at the bottom.
+                if isDirectSensor { uploadRows }
             } header: {
                 Text("Input source")
             } footer: {
@@ -106,7 +105,6 @@ struct SettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: settings.wakeWithG6) { _ in controller.refreshWake(from: settings) }
         .onChange(of: settings.transmitterID) { _ in controller.refreshWake(from: settings) }
-        .onChange(of: settings.shareUploadOn) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.shareUsername) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.sharePassword) { _ in controller.refreshUpload(from: settings) }
         .onChange(of: settings.shareOutsideUS) { _ in controller.refreshUpload(from: settings) }
@@ -223,6 +221,16 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var connectRows: some View {
+        if !pickedIsConnected, let m = missing, !m.isEmpty {
+            Text(m).font(.footnote).foregroundColor(.secondary)
+        }
+        // Only for the source on screen. The G6 shows its own steps in place of this line.
+        if picked == controller.connectedInput && !isG6 && !controller.status.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: statusIcon).foregroundColor(statusColor)
+                Text(controller.status).foregroundColor(.secondary)
+            }
+        }
         Button {
             hideKeyboard()
             haptics.impactOccurred(); haptics.prepare()
@@ -242,20 +250,50 @@ struct SettingsView: View {
         .disabled(!pickedIsConnected && missing != nil)
         .opacity(!pickedIsConnected && missing != nil ? 0.4 : 1)
         .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-        if !pickedIsConnected, let m = missing, !m.isEmpty {
-            Text(m).font(.footnote).foregroundColor(.secondary)
-        }
-        if picked != controller.connectedInput && controller.connectedInput != .off {
-            // Only looking. The running source is untouched until Connect.
-            StepRow(.done, "Still connected to \(controller.connectedInput.label)",
-                    "Looking at another source changes nothing. Only pressing Connect switches.")
-        } else if !controller.status.isEmpty && !(isG6 && pickedIsConnected) {
-            // The G6 shows its own steps in place of this one line.
-            HStack(spacing: 8) {
-                Image(systemName: statusIcon).foregroundColor(statusColor)
-                Text(controller.status).foregroundColor(.secondary)
+        .listRowSeparator(.hidden, edges: .bottom)
+    }
+
+    /// Sending readings on to Dexcom Share, connected separately from the sensor.
+    @ViewBuilder private var uploadRows: some View {
+        Text("Upload to Dexcom Share").bold().padding(.top, 6)
+        Group { shareLogin }.disabled(settings.shareUploadOn || controller.uploadState == .signingIn)
+        switch controller.uploadState {
+        case .off:
+            if uploadLoginMissing {
+                Text("Enter your Dexcom login.").font(.footnote).foregroundColor(.secondary)
             }
+        case .signingIn:
+            StepRow(.working, "Signing in to Dexcom Share", nil)
+        case .on(let last):
+            StepRow(.done, "Connected to Dexcom Share",
+                    last.map { "Last upload \(Self.fmt.string(from: $0))" }
+                        ?? (controllerIsDirect ? "The next reading will upload." : "Uploads start once a sensor is connected above."))
+        case .failed(let why):
+            StepRow(.problem, "Not uploading", why)
         }
+        Button {
+            hideKeyboard()
+            haptics.impactOccurred(); haptics.prepare()
+            if settings.shareUploadOn { controller.disconnectUpload(from: settings) }
+            else { controller.connectUpload(from: settings) }
+        } label: {
+            Text(settings.shareUploadOn ? "Disconnect from Share"
+                 : (controller.uploadState == .signingIn ? "Connecting\u{2026}" : "Connect to Share")).bold()
+        }
+        .buttonStyle(PressableConnectStyle(active: controller.uploadState == .signingIn, locked: false))
+        .disabled(uploadBlocked)
+        .opacity(uploadBlocked && controller.uploadState != .signingIn ? 0.4 : 1)
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+    }
+
+    private var uploadLoginMissing: Bool {
+        settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty || settings.sharePassword.isEmpty
+    }
+    private var uploadBlocked: Bool {
+        !settings.shareUploadOn && (uploadLoginMissing || controller.uploadState == .signingIn)
+    }
+    private var controllerIsDirect: Bool {
+        [InputSource.g4, .g6, .g7, .libre3].contains(controller.connectedInput)
     }
 
     private var connectLabel: String {
@@ -295,7 +333,7 @@ struct SettingsView: View {
             t += " Linking a Libre sensor already in use moves it to this phone, so the official Libre app stops getting its data."
         }
         if isDirectSensor {
-            t += " The Dexcom login is only needed to upload readings to Share."
+            t += " Uploading to Share is optional. Leave it off if the Dexcom app already uploads to the same account."
         }
         return t
     }
