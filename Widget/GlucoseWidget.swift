@@ -226,7 +226,6 @@ extension View {
     }
 }
 
-@main
 struct GlucoseWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "GlucoseWidget",
@@ -238,5 +237,13 @@ struct GlucoseWidget: Widget {
         .description("Your glucose and trend graph. Pick a 1, 3, 6, 12, or 24 hour window.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
+    }
+}
+
+@main
+struct GlucoseWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        GlucoseWidget()
+        GlucoseLiveActivity()
     }
 }

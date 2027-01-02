@@ -31,6 +31,7 @@ struct SettingsView: View {
                 Toggle("Green in-range circle (dark mode)", isOn: $settings.greenInRange)
                 Toggle("Green in-range circle (light mode)", isOn: $settings.greenInRangeLight)
                 Toggle("White number in circle (light mode)", isOn: $settings.teardropNumberWhiteLight)
+                Toggle("Lock Screen Live Activity", isOn: $settings.liveActivityOn)
                 Picker("Graph Height", selection: $settings.graphHeight) {
                     ForEach(graphHeights, id: \.self) { Text("\($0) mg/dL").tag($0) }
                 }

@@ -43,6 +43,21 @@ struct GlucoseMirrorApp: App {
                     store.onNewReading = { [weak store] reading in
                         WatchLink.shared.send(store?.readings ?? [])
                         AlertEngine.shared.evaluate(value: reading.value, at: reading.date, settings: settings)
+                        LiveActivityController.shared.push(value: reading.value, trendRaw: reading.trend.rawValue,
+                                                           date: reading.date, low: settings.low, high: settings.high,
+                                                           enabled: settings.liveActivityOn)
+                    }
+                    if settings.liveActivityOn, let r = store.latest {
+                        LiveActivityController.shared.push(value: r.value, trendRaw: r.trend.rawValue, date: r.date,
+                                                           low: settings.low, high: settings.high, enabled: true)
+                    }
+                }
+                .onChange(of: settings.liveActivityOn) { on in
+                    if on, let r = store.latest {
+                        LiveActivityController.shared.push(value: r.value, trendRaw: r.trend.rawValue, date: r.date,
+                                                           low: settings.low, high: settings.high, enabled: true)
+                    } else if !on {
+                        LiveActivityController.shared.endNow()
                     }
                 }
                 .onChange(of: settings.watchGraphHeight) { _ in WatchLink.shared.setGraphHeight(settings.watchGraphHeight) }
