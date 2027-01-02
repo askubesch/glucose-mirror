@@ -110,7 +110,8 @@ struct WidgetGraph: View {
                     ctx.stroke(nl, with: .color(nowLine), lineWidth: 0.6)
 
                     let cutoff = entry.date.addingTimeInterval(-hours * 3600)
-                    let d: CGFloat = 2.6
+                    // 1 hour matches the watch app's dots. Longer windows need smaller ones.
+                    let d: CGFloat = hours <= 1 ? 4.8 : 2.6
                     for r in entry.readings where r.date >= cutoff {
                         let rect = CGRect(x: x(r.date) - d/2, y: y(Double(r.value)) - d/2, width: d, height: d)
                         let dc: Color = r.value > entry.high ? highLine
