@@ -9,7 +9,7 @@ struct AlertsView: View {
 
     var body: some View {
         List {
-            Section(footer: Text("Master switch. With it on, any alert below that is also on beeps when the phone is not silenced. On a sideloaded app it can't override silent mode or a Focus, so keep using the watch to see your number.")) {
+            Section(footer: Text("Master switch. With it on, any alert below that is also on makes a sound. When the phone is on silent, alerts make no sound.")) {
                 Toggle("Alerts", isOn: $settings.alertsEnabled)
             }
 

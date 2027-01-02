@@ -5,6 +5,11 @@ import AVFoundation
 ///
 /// An alarm plays the sound 5 times with a pause between each, then stops on its
 /// own. Calling stop() cuts it short (used by the Silence button).
+///
+/// Silent means silent: this only plays while Gluco is on screen, in the audio
+/// category that obeys the iPhone's silent switch. Never use .playback here, it
+/// ignores the switch. In the background the alert's notification carries the
+/// sound, and iOS silences that itself.
 final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
     static let shared = SoundPlayer()
 
@@ -17,6 +22,12 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
         choice == "Low Alert" ? "Low_alert" : "High_alert"
     }
 
+    /// True from the first play to the last, including the pauses between.
+    var isSounding: Bool { remaining > 0 || player?.isPlaying == true }
+
+    /// The same sound, five times over, as a file iOS can use in a notification.
+    static func notificationFile(for choice: String) -> String { fileName(for: choice) + "_x5.wav" }
+
     /// Fire-and-forget single play (used for the in-settings preview).
     static func play(_ choice: String) {
         shared.start(choice, times: 1)
@@ -28,9 +39,13 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
         url = u
         remaining = max(1, times)
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])
+            try AVAudioSession.sharedInstance().setCategory(.ambient)
             try AVAudioSession.sharedInstance().setActive(true)
-        } catch { }
+        } catch {
+            // Without the silent-respecting category, make no sound at all.
+            stop()
+            return
+        }
         playOnce()
     }
 
@@ -49,11 +64,11 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
             player?.delegate = self
             player?.prepareToPlay()
             player?.play()
-        } catch { }
+        } catch { stop() }
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        guard remaining > 0 else { BackgroundKeeper.shared.resume(); return }
+        guard remaining > 0 else { self.player = nil; BackgroundKeeper.shared.resume(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + gap) { [weak self] in
             self?.playOnce()
         }

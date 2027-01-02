@@ -120,7 +120,11 @@ final class AlertEngine: ObservableObject {
     }
 
     private func fire(key: String, style: String, sound: String, title: String, value: Int) {
-        if style == "vibrate" {
+        let onScreen = UIApplication.shared.applicationState == .active
+        if !onScreen {
+            // The notification below makes the sound, so the silent switch and
+            // Focus decide whether it is heard.
+        } else if style == "vibrate" {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
         } else {
             SoundPlayer.shared.start(sound, times: 5)
@@ -131,7 +135,9 @@ final class AlertEngine: ObservableObject {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = "\(value) mg/dL"
-        if style != "vibrate" { content.sound = .default }
+        if style != "vibrate" {
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(SoundPlayer.notificationFile(for: sound)))
+        }
         let req = UNNotificationRequest(identifier: "\(title)-\(Date().timeIntervalSince1970)",
                                         content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)

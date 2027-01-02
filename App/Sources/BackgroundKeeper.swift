@@ -22,8 +22,14 @@ final class BackgroundKeeper {
             self?.player = nil
             self?.resume()
         }
-        for name in [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification] {
-            c.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.resume() }
+        c.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.resume()
+        }
+        c.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            // End any alert sound first. It must never carry over into the
+            // background track's audio mode, which ignores the silent switch.
+            SoundPlayer.shared.stop()
+            self?.resume()
         }
     }
 
@@ -35,7 +41,7 @@ final class BackgroundKeeper {
     /// Start or restart the silent track, and put the audio session back to
     /// mixing after an alert sound has used it.
     func resume() {
-        guard wanted else { return }
+        guard wanted, !SoundPlayer.shared.isSounding else { return }
         do {
             let s = AVAudioSession.sharedInstance()
             try s.setCategory(.playback, options: [.mixWithOthers])
