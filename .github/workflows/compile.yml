@@ -1,0 +1,24 @@
+name: Compile check
+
+# Only proves the phone, widget and watch code compiles. Publishes nothing.
+on:
+  push:
+    branches: [ check ]
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild -project GlucoseMirror.xcodeproj -scheme GlucoseMirror -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee full.log | grep -E "error:|warning: .*(deprecat|never|unused)|BUILD (SUCC|FAIL)" | sort -u

@@ -239,8 +239,12 @@ struct SettingsView: View {
         if !pickedIsConnected, let m = missing, !m.isEmpty {
             Text(m).font(.footnote).foregroundColor(.secondary)
         }
-        // The G6 shows its own steps in place of this one line.
-        if !controller.status.isEmpty && !(isG6 && pickedIsConnected) {
+        if picked != controller.connectedInput && controller.connectedInput != .off {
+            // Only looking. The running source is untouched until Connect.
+            StepRow(.done, "Still connected to \(controller.connectedInput.label)",
+                    "Looking at another source changes nothing. Only pressing Connect switches.")
+        } else if !controller.status.isEmpty && !(isG6 && pickedIsConnected) {
+            // The G6 shows its own steps in place of this one line.
             HStack(spacing: 8) {
                 Image(systemName: statusIcon).foregroundColor(statusColor)
                 Text(controller.status).foregroundColor(.secondary)
