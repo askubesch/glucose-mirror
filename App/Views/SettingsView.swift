@@ -53,124 +53,82 @@ struct SettingsView: View {
                     ForEach(InputSource.allCases.filter { $0 != .off }) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.menu)
-            } header: {
-                Text("Input source")
-            } footer: {
-                Text("Pick your source here. Its fields appear below, and Connect is at the bottom.")
-            }
 
-            if settings.inputSource == .nightscout {
-            Section {
-                TextField("Nightscout URL", text: $settings.nightscoutURL)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                    .keyboardType(.URL)
-                    .onAppear {
-                        if settings.nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty {
-                            settings.nightscoutURL = "https://"
+                if settings.inputSource == .nightscout {
+                    TextField("Nightscout URL", text: $settings.nightscoutURL)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                        .keyboardType(.URL)
+                        .onAppear {
+                            if settings.nightscoutURL.trimmingCharacters(in: .whitespaces).isEmpty {
+                                settings.nightscoutURL = "https://"
+                            }
                         }
+                    TextField("Token (optional)", text: $settings.nightscoutToken)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                    Picker("Show as", selection: Binding(
+                        get: { settings.nightscoutSensor },
+                        set: { settings.nightscoutSensor = $0 }
+                    )) {
+                        ForEach(SensorType.allCases) { Text($0.displayName).tag($0) }
                     }
-                TextField("Token (optional)", text: $settings.nightscoutToken)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-
-                Picker("Show as", selection: Binding(
-                    get: { settings.nightscoutSensor },
-                    set: { settings.nightscoutSensor = $0 }
-                )) {
-                    ForEach(SensorType.allCases) { Text($0.displayName).tag($0) }
                 }
-            } header: {
-                Text("Data")
-            } footer: {
-                Text("For a direct Bluetooth connection with no internet, enter your Dexcom G6 serial under Pair New Sensor below. Nightscout here is an optional backup, used only when no serial is set. Token is optional, only if your site needs one.")
-            }
-            }
 
-            if settings.inputSource == .dexcomShare || isDirectSensor {
-            Section {
-                TextField("Dexcom username", text: $settings.shareUsername)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                SecureField("Dexcom password", text: $settings.sharePassword)
-                Toggle("Outside the US", isOn: $settings.shareOutsideUS)
-            } header: {
-                Text("Dexcom Account")
-            } footer: {
-                Text("Your Dexcom login. On its own it does nothing until you turn on pull or upload below.")
-            }
-            }
-
-            if settings.inputSource == .libreLinkUp {
-            Section {
-                TextField("LibreLinkUp email", text: $settings.libreEmail)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                    .keyboardType(.emailAddress)
-                SecureField("LibreLinkUp password", text: $settings.librePassword)
-                Toggle("Outside the US", isOn: $settings.libreOutsideUS)
-                Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
-            } header: {
-                Text("FreeStyle Libre — Copy (LibreLinkUp)")
-            } footer: {
-                Text("Mirror your Libre 3 through LibreLinkUp. Keep the FreeStyle Libre 3 app running and sharing to a LibreLinkUp connection, then sign in here with that LibreLinkUp login. When this is on it is used ahead of Nightscout.")
-            }
-            }
-
-            if settings.inputSource == .libre3 {
-            Section {
-                if let c = settings.libreCredentials {
-                    LabeledRow(title: "Sensor", value: c.serial)
-                    LabeledRow(title: "BLE", value: c.bleMAC)
-                    Button("Rescan sensor") { libreNFC.scan() }
-                    Button("Forget sensor", role: .destructive) { settings.libreCredentials = nil }
-                } else {
-                    Button("Scan sensor (tap with NFC)") { libreNFC.scan() }
-                        .disabled(!libreNFC.isAvailable)
+                if settings.inputSource == .dexcomShare || isDirectSensor {
+                    TextField("Dexcom username", text: $settings.shareUsername)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                    SecureField("Dexcom password", text: $settings.sharePassword)
+                    Toggle("Outside the US", isOn: $settings.shareOutsideUS)
                 }
-                if !libreNFC.status.isEmpty {
-                    Text(libreNFC.status).font(.footnote).foregroundColor(.secondary)
-                }
-                Toggle("Use direct Bluetooth when available", isOn: $settings.libreDirectOn)
-            } header: {
-                Text("FreeStyle Libre — Direct (experimental)")
-            } footer: {
-                Text("Talk to the sensor straight over Bluetooth, no Libre app in the middle. Tap your sensor to link it, then turn on direct Bluetooth. Linking a sensor already in use moves it to this phone, so your official Libre app stops getting data from it. The LibreLinkUp copy above stays on as the fallback.")
-            }
-            .onAppear {
-                libreNFC.onActivated = { creds in settings.libreCredentials = creds }
-            }
-            }
 
-            if isDirectSensor {
-            Section {
-                Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
-            } header: {
-                Text("Share — Push Out")
-            } footer: {
-                Text("While you're connected to a sensor over Bluetooth, push your readings up to Share so they appear in the Dexcom Follow app. This is the opposite of pulling in, you'd use it when your data comes from a sensor, not from Share.")
-            }
-            }
+                if settings.inputSource == .libreLinkUp {
+                    TextField("LibreLinkUp email", text: $settings.libreEmail)
+                        .textInputAutocapitalization(.never)
+                        .disableAutocorrection(true)
+                        .keyboardType(.emailAddress)
+                    SecureField("LibreLinkUp password", text: $settings.librePassword)
+                    Toggle("Outside the US", isOn: $settings.libreOutsideUS)
+                    Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
+                }
 
-            if isDexcomSensor {
-            Section("CGM") {
-                NavigationLink { AlertsView() } label: {
-                    LabeledRow(title: "Alerts", value: "")
+                if settings.inputSource == .libre3 {
+                    if let c = settings.libreCredentials {
+                        LabeledRow(title: "Sensor", value: c.serial)
+                        LabeledRow(title: "BLE", value: c.bleMAC)
+                        Button("Rescan sensor") { libreNFC.scan() }
+                        Button("Forget sensor", role: .destructive) { settings.libreCredentials = nil }
+                    } else {
+                        Button("Scan sensor (tap with NFC)") { libreNFC.scan() }
+                            .disabled(!libreNFC.isAvailable)
+                    }
+                    if !libreNFC.status.isEmpty {
+                        Text(libreNFC.status).font(.footnote).foregroundColor(.secondary)
+                    }
+                    Toggle("Use direct Bluetooth when available", isOn: $settings.libreDirectOn)
                 }
-                NavigationLink { PairView() } label: {
-                    LabeledRow(title: "Pair New Sensor", value: settings.sensorType.rawValue)
-                }
-                NavigationLink { TransmitterView() } label: {
-                    LabeledRow(title: "Transmitter",
-                               value: settings.transmitterID.isEmpty ? "Not set" : settings.transmitterID)
-                }
-                LabeledRow(title: "Insertion Time", value: insertion)
-                LabeledRow(title: "Sensor Expires", value: expiry)
-                LabeledRow(title: "Last Calibration", value: "None")
-            }
-            }
 
-            Section {
+                if isDirectSensor {
+                    Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
+                }
+
+                if isDexcomSensor {
+                    NavigationLink { AlertsView() } label: {
+                        LabeledRow(title: "Alerts", value: "")
+                    }
+                    NavigationLink { PairView() } label: {
+                        LabeledRow(title: "Pair New Sensor", value: settings.sensorType.rawValue)
+                    }
+                    NavigationLink { TransmitterView() } label: {
+                        LabeledRow(title: "Transmitter",
+                                   value: settings.transmitterID.isEmpty ? "Not set" : settings.transmitterID)
+                    }
+                    LabeledRow(title: "Insertion Time", value: insertion)
+                    LabeledRow(title: "Sensor Expires", value: expiry)
+                    LabeledRow(title: "Last Calibration", value: "None")
+                }
+
                 Button {
                     haptics.impactOccurred(); haptics.prepare()
                     if controller.sourceName.isEmpty {
@@ -182,7 +140,7 @@ struct SettingsView: View {
                         controller.configure(from: settings)
                     }
                 } label: {
-                    Text(connecting ? "Connecting…"
+                    Text(connecting ? "Connecting\u{2026}"
                          : (controller.sourceName.isEmpty ? "Connect" : "Disconnect")).bold()
                 }
                 .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
@@ -194,9 +152,12 @@ struct SettingsView: View {
                     }
                 }
             } header: {
-                Text("Connect")
+                Text("Input source")
             } footer: {
-                Text("Connect starts the source you picked above. Disconnect stops it and uses nothing.")
+                Text("Pick your source, fill in its details, then Connect. Only the source you pick is used. Disconnect stops it and uses nothing.")
+            }
+            .onAppear {
+                libreNFC.onActivated = { creds in settings.libreCredentials = creds }
             }
 
             Section("Support") {
