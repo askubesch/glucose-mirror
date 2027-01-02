@@ -5,7 +5,8 @@ import AppIntents
 // MARK: - Timeline
 
 struct GlucoseWidgetEntry: TimelineEntry {
-    let date: Date
+    var date: Date              // when this is on screen
+    var readAt: Date?           // when the number was read
     let value: Int?
     let trend: TrendDirection
     let readings: [GlucoseReading]
@@ -16,6 +17,19 @@ struct GlucoseWidgetEntry: TimelineEntry {
     var model: String = ""
     var hours: Double = 3
     var look: WidgetLook = .gluco
+
+    private var ageMinutes: Int? { readAt.map { max(0, Int(date.timeIntervalSince($0) / 60)) } }
+
+    /// Same cutoff as the app: past this, readings have been missed.
+    var isOld: Bool { ageMinutes.map { $0 >= 11 } ?? false }
+
+    var ageText: String {
+        guard let m = ageMinutes else { return "" }
+        if m < 1 { return "now" }
+        if m < 60 { return "\(m) min ago" }
+        if m < 24 * 60 { return m % 60 == 0 ? "\(m / 60)h ago" : "\(m / 60)h \(m % 60)m ago" }
+        return "over a day ago"
+    }
 }
 
 struct GlucoseWidgetProvider: AppIntentTimelineProvider {
@@ -30,8 +44,16 @@ struct GlucoseWidgetProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: GlucoseWidgetConfig, in context: Context) async -> Timeline<GlucoseWidgetEntry> {
         // Refresh fairly often; the app also nudges it whenever a new reading lands.
-        Timeline(entries: [current(configuration)],
-                 policy: .after(Date().addingTimeInterval(300)))
+        // The same reading is laid out ahead of time at growing ages, so "min ago"
+        // keeps counting even if nothing new arrives or iOS delays a refresh.
+        let base = current(configuration), now = Date()
+        let minutes = Array(0..<20) + Array(stride(from: 20, to: 120, by: 5)) + Array(stride(from: 120, through: 720, by: 60))
+        let entries = minutes.map { m -> GlucoseWidgetEntry in
+            var e = base
+            e.date = now.addingTimeInterval(Double(m) * 60)
+            return e
+        }
+        return Timeline(entries: entries, policy: .after(now.addingTimeInterval(300)))
     }
 
     private func current(_ c: GlucoseWidgetConfig) -> GlucoseWidgetEntry {
@@ -40,11 +62,11 @@ struct GlucoseWidgetProvider: AppIntentTimelineProvider {
         let readings = GlucoseShare.loadReadings()
         let model = GlucoseShare.sensorLabel()
         if let r = GlucoseShare.load() {
-            return GlucoseWidgetEntry(date: r.date, value: r.value, trend: r.trend, readings: readings,
+            return GlucoseWidgetEntry(date: Date(), readAt: r.date, value: r.value, trend: r.trend, readings: readings,
                                       low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
                                       model: model, hours: hours, look: c.look)
         }
-        return GlucoseWidgetEntry(date: Date(), value: nil, trend: .none, readings: readings,
+        return GlucoseWidgetEntry(date: Date(), readAt: nil, value: nil, trend: .none, readings: readings,
                                   low: t.low, high: t.high, urgentLow: t.urgentLow, urgentHigh: t.urgentHigh,
                                   model: model, hours: hours, look: c.look)
     }
@@ -56,7 +78,7 @@ struct GlucoseWidgetProvider: AppIntentTimelineProvider {
             let v = 150 + Int(30 * sin(Double(i) / 5))
             rs.append(GlucoseReading(value: v, date: now.addingTimeInterval(Double(i - 36) * 300), trend: .flat))
         }
-        return GlucoseWidgetEntry(date: now, value: 125, trend: .flat, readings: rs,
+        return GlucoseWidgetEntry(date: now, readAt: now, value: 125, trend: .flat, readings: rs,
                                   low: 70, high: 180, urgentLow: 55, urgentHigh: 230, model: "G6", hours: 3)
     }
 }
@@ -160,6 +182,7 @@ struct GlucoseWidgetView: View {
 
     private func numberColor(_ v: Int?) -> Color {
         guard let v = v else { return ink }
+        if entry.isOld { return ink.opacity(0.4) }   // not current, so no range color either
         if !dark {
             if v >= entry.high { return Color(red: 0.72, green: 0.47, blue: 0.0) }
             if v <= entry.low { return Color(red: 0.83, green: 0.08, blue: 0.10) }
@@ -198,17 +221,27 @@ struct GlucoseWidgetView: View {
         // of the row instead of riding low on the font's baseline, which is what
         // made the number look like it was hugging the graph with a gap above it.
         HStack(alignment: .center, spacing: 6) {
-            if !sensorLabel.isEmpty {
-                Text(sensorLabel)
-                    .font(.system(size: family == .systemSmall ? 11 : 13, weight: .semibold))
-                    .foregroundColor(ink.opacity(0.8))
+            VStack(alignment: .leading, spacing: 0) {
+                if !sensorLabel.isEmpty {
+                    Text(sensorLabel)
+                        .font(.system(size: family == .systemSmall ? 11 : 13, weight: .semibold))
+                        .foregroundColor(ink.opacity(0.8))
+                }
+                if !entry.ageText.isEmpty {
+                    Text(entry.ageText)
+                        .font(.system(size: family == .systemSmall ? 10 : 11, weight: entry.isOld ? .semibold : .regular))
+                        .foregroundColor(ink.opacity(entry.isOld ? 1 : 0.65))
+                }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             HStack(alignment: .center, spacing: 6) {
                 Text(text).font(.system(size: numberSize, weight: .regular))
                 arrow(entry.trend).font(.system(size: numberSize * 0.72, weight: .regular))
             }
             .foregroundColor(numberColor(entry.value))
+            .fixedSize()
         }
         // Leading inset matches the trailing one so the sensor label clears the
         // rounded top-left corner instead of looking clipped by it.
