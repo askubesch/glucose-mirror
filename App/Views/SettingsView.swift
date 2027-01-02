@@ -10,6 +10,9 @@ struct SettingsView: View {
 
     @StateObject private var libreNFC = Libre3Activation()
     @State private var connecting = false
+    // The dropdown choice. Saved as the real source only when Connect is pressed.
+    @State private var picked: InputSource = .off
+    @State private var loadedPick = false
     @State private var lastConnectedURL = ""
     @State private var lastConnectedToken = ""
     // Kept warm so the very first tap actually fires a haptic.
@@ -49,12 +52,13 @@ struct SettingsView: View {
             }
 
             Section {
-                Picker("Input source", selection: $settings.inputSource) {
+                Picker("Input source", selection: $picked) {
+                    if picked == .off { Text("Choose").tag(InputSource.off) }
                     ForEach(InputSource.allCases.filter { $0 != .off }) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.menu)
 
-                if settings.inputSource == .nightscout {
+                if picked == .nightscout {
                     TextField("Nightscout URL", text: $settings.nightscoutURL)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
@@ -75,15 +79,9 @@ struct SettingsView: View {
                     }
                 }
 
-                if settings.inputSource == .dexcomShare || isDexcomSensor {
-                    TextField("Dexcom username", text: $settings.shareUsername)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                    SecureField("Dexcom password", text: $settings.sharePassword)
-                    Toggle("Outside the US", isOn: $settings.shareOutsideUS)
-                }
+                if picked == .dexcomShare { shareLogin }
 
-                if settings.inputSource == .libreLinkUp {
+                if picked == .libreLinkUp {
                     TextField("LibreLinkUp email", text: $settings.libreEmail)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
@@ -93,7 +91,7 @@ struct SettingsView: View {
                     Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
                 }
 
-                if settings.inputSource == .libre3 {
+                if picked == .libre3 {
                     if let c = settings.libreCredentials {
                         LabeledRow(title: "Sensor", value: c.serial)
                         LabeledRow(title: "BLE", value: c.bleMAC)
@@ -109,14 +107,11 @@ struct SettingsView: View {
                     Toggle("Use direct Bluetooth when available", isOn: $settings.libreDirectOn)
                 }
 
-                if isDexcomSensor {
-                    Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
+                NavigationLink { AlertsView() } label: {
+                    LabeledRow(title: "Alerts", value: "")
                 }
 
                 if isDexcomSensor {
-                    NavigationLink { AlertsView() } label: {
-                        LabeledRow(title: "Alerts", value: "")
-                    }
                     NavigationLink { PairView() } label: {
                         LabeledRow(title: "Pair New Sensor", value: settings.sensorType.rawValue)
                     }
@@ -131,8 +126,9 @@ struct SettingsView: View {
 
                 Button {
                     haptics.impactOccurred(); haptics.prepare()
-                    if controller.sourceName.isEmpty {
+                    if !pickedIsConnected {
                         connecting = true
+                        settings.inputSource = picked
                         controller.configure(from: settings)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { connecting = false }
                     } else {
@@ -141,7 +137,7 @@ struct SettingsView: View {
                     }
                 } label: {
                     Text(connecting ? "Connecting\u{2026}"
-                         : (controller.sourceName.isEmpty ? "Connect" : "Disconnect")).bold()
+                         : (pickedIsConnected ? "Disconnect" : "Connect")).bold()
                 }
                 .buttonStyle(PressableConnectStyle(active: connecting, locked: false))
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
@@ -151,13 +147,17 @@ struct SettingsView: View {
                         Text(controller.status).foregroundColor(.secondary)
                     }
                 }
+
+                // Optional push to Dexcom Share, any direct sensor including Libre 3.
+                // Last, because readings have to come in before they can go out.
+                if isDirectSensor {
+                    shareLogin
+                    Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
+                }
             } header: {
                 Text("Input source")
             } footer: {
-                Text("Pick your source, fill in its details, then Connect. Only the source you pick is used. Disconnect stops it and uses nothing.")
-            }
-            .onAppear {
-                libreNFC.onActivated = { creds in settings.libreCredentials = creds }
+                Text(sourceFooter)
             }
 
             Section("Support") {
@@ -167,7 +167,66 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { haptics.prepare() }
+        .onAppear {
+            haptics.prepare()
+            libreNFC.onActivated = { creds in settings.libreCredentials = creds }
+            if !loadedPick {
+                loadedPick = true
+                picked = settings.inputSource
+                syncSensorToPick()
+            }
+        }
+        .onChange(of: picked) { _ in syncSensorToPick() }
+        .onChange(of: settings.sensorTypeRaw) { _ in syncPickToSensor() }
+        .onChange(of: settings.shareUploadOn) { _ in controller.refreshUpload(from: settings) }
+        .onChange(of: settings.shareUsername) { _ in controller.refreshUpload(from: settings) }
+        .onChange(of: settings.sharePassword) { _ in controller.refreshUpload(from: settings) }
+        .onChange(of: settings.shareOutsideUS) { _ in controller.refreshUpload(from: settings) }
+    }
+
+    /// The one Dexcom login, used to pull from Share or to push to it.
+    @ViewBuilder private var shareLogin: some View {
+        TextField("Dexcom username", text: $settings.shareUsername)
+            .textInputAutocapitalization(.never)
+            .disableAutocorrection(true)
+        SecureField("Dexcom password", text: $settings.sharePassword)
+        Toggle("Outside the US", isOn: $settings.shareOutsideUS)
+    }
+
+    private var pickedIsConnected: Bool {
+        picked != .off && controller.connectedInput == picked
+    }
+
+    private var sourceFooter: String {
+        var t = "Pick your source, fill in its details, then Connect. Connecting a new source disconnects the old one."
+        if picked == .libre3 {
+            t += " Linking a Libre sensor already in use moves it to this phone, so the official Libre app stops getting its data."
+        }
+        if isDirectSensor {
+            t += " The Dexcom login is only needed to upload readings to Share."
+        }
+        return t
+    }
+
+    /// Picking G4, G6 or G7 sets the pairing and transmitter screens to match.
+    private func syncSensorToPick() {
+        switch picked {
+        case .g4: if settings.sensorType != .g4 { settings.sensorType = .g4 }
+        case .g6: if settings.sensorType != .g6 { settings.sensorType = .g6 }
+        case .g7: if settings.sensorType != .g7 { settings.sensorType = .g7 }
+        default: break
+        }
+    }
+
+    /// Changing the model on the pairing screen moves the dropdown to match.
+    private func syncPickToSensor() {
+        guard isDexcomSensor else { return }
+        switch settings.sensorType {
+        case .g4: picked = .g4
+        case .g6: picked = .g6
+        case .g7: picked = .g7
+        default: break
+        }
     }
 
     /// Reads the build straight from the bundle, so it bumps itself every build.
@@ -177,8 +236,8 @@ struct SettingsView: View {
         return "v\(v) (\(b))"
     }
 
-    private var isDirectSensor: Bool { [.g4, .g6, .g7, .libre3].contains(settings.inputSource) }
-    private var isDexcomSensor: Bool { [.g4, .g6, .g7].contains(settings.inputSource) }
+    private var isDirectSensor: Bool { [.g4, .g6, .g7, .libre3].contains(picked) }
+    private var isDexcomSensor: Bool { [.g4, .g6, .g7].contains(picked) }
 
     private var statusIcon: String {
         let s = controller.status.lowercased()
@@ -199,7 +258,7 @@ struct SettingsView: View {
     }
     private var expiry: String {
         guard let first = store.readings.first?.date else { return "—" }
-        let days: Double = settings.sensorType == .g6 ? 10 : 10.5
+        let days: Double = settings.sensorType == .g4 ? 7 : (settings.sensorType == .g6 ? 10 : 10.5)
         return Self.fmt.string(from: first.addingTimeInterval(days * 86400))
     }
     static let fmt: DateFormatter = {

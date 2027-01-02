@@ -7,6 +7,8 @@ import Combine
 final class CGMController: ObservableObject {
     let store: GlucoseStore
     @Published private(set) var sourceName: String = ""
+    /// The source actually running now, which can differ from the dropdown.
+    @Published private(set) var connectedInput: InputSource = .off
     @Published private(set) var status: String = ""
     @Published private(set) var log: [String] = []
 
@@ -91,6 +93,15 @@ final class CGMController: ObservableObject {
                 ? "No input source. Pick one in Settings, then Connect."
                 : "Add this source's details in Settings, then Connect."
         }
+        connectedInput = source == nil ? .off : settings.inputSource
+    }
+
+    /// Apply Share upload changes right away, without reconnecting the sensor.
+    func refreshUpload(from settings: AppSettings) {
+        uploadCancellable = nil
+        uploader = nil
+        guard [InputSource.g4, .g6, .g7, .libre3].contains(connectedInput) else { return }
+        startUploadIfNeeded(from: settings)
     }
 
     /// While on a direct Bluetooth source, push each new reading up to Dexcom
