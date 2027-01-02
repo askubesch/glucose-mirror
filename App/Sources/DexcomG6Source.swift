@@ -92,6 +92,12 @@ final class DexcomG6Source: NSObject, GlucoseSource {
     /// Gluco only overhears its answers, the way CGMBLEKit's passive mode does.
     /// Nothing is ever written to the transmitter in this mode, see send().
     private let listenOnly: Bool
+    /// Listening, and the transmitter woke without Gluco hearing a reading.
+    var onMissed: (() -> Void)?
+    private var clockZero: Date?          // when the transmitter's clock read 0
+    private var backfillFrames: [Data] = []
+    private var backfillHeader: Data?
+    private var lastBackfillAsk = Date.distantPast
     private var lastHeard: Date?
     private var heardThisWake = false
     private var quietWakes = 0
@@ -162,8 +168,8 @@ final class DexcomG6Source: NSObject, GlucoseSource {
         let now = Date()
         // Overhearing can catch the same answer twice.
         if listenOnly, let prev = previous, now.timeIntervalSince(prev.date) < 60 { return }
-        // Derive the arrow from the slope between readings; the transmitter's own
-        // trend byte is kept for later once we confirm its scaling on-device.
+        // Fallback arrow from the slope between readings, used only when the
+        // transmitter doesn't give its own trend.
         var dir: TrendDirection = .flat
         if let prev = previous {
             let mins = now.timeIntervalSince(prev.date) / 60.0
@@ -180,6 +186,7 @@ final class DexcomG6Source: NSObject, GlucoseSource {
                 }
             }
         }
+        if let own = Self.arrow(trendByte) { dir = own }
         let r = GlucoseReading(value: glucose, date: now, trend: dir)
         previous = r
         DispatchQueue.main.async {
@@ -256,6 +263,8 @@ extension DexcomG6Source: CBCentralManagerDelegate {
         if listenOnly {
             quietWakes = heardThisWake ? 0 : quietWakes + 1
             let recent = lastHeard.map { Date().timeIntervalSince($0) < 12 * 60 } ?? false
+            let justHeard = lastHeard.map { Date().timeIntervalSince($0) < 4 * 60 } ?? false
+            if !heardThisWake && !justHeard { onMissed?() }
             if quietWakes >= 3 && !recent {
                 isPaired = false; hold = true
                 status("Hearing nothing from the Dexcom app")
@@ -338,6 +347,17 @@ extension DexcomG6Source: CBPeripheralDelegate {
                     error: Error?) {
         guard let data = characteristic.value, let opcode = data.first else { return }
 
+        if characteristic.uuid == backfillUUID {
+            // Frames count up from 1. The second byte names the batch.
+            guard data.count > 2 else { return }
+            if data[0] == 1 { backfillFrames = [data] }
+            else if let first = backfillFrames.first, Int(data[0]) == backfillFrames.count + 1, data[1] == first[1] {
+                backfillFrames.append(data)
+            }
+            readBackfill()
+            return
+        }
+
         if listenOnly && characteristic.uuid == authenticationUUID {
             // Once the Dexcom app has signed in, its answers can be overheard.
             if opcode == 0x05, data.count > 2, data[1] != 0, data[2] == 1, let control = controlChar {
@@ -415,6 +435,8 @@ extension DexcomG6Source: CBPeripheralDelegate {
                     DispatchQueue.main.async { self.onSession?(date) }
                     if !active { session(.none) }
                     dexNowSeen = dexNow; sessionStartSeen = active ? started : .max
+                    clockZero = Date().addingTimeInterval(-Double(dexNow))
+                    readBackfill()
                     if pendingCal != nil { sendCalibration(dexNow: dexNow, active: active) }
                     else { requestLastCalibration() }
                 }
@@ -440,6 +462,10 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 let real = sessionStartSeen != .max && when >= sessionStartSeen && when <= dexNowSeen
                 let date: Date? = real ? Date().addingTimeInterval(-Double(dexNowSeen - when)) : nil
                 DispatchQueue.main.async { self.onLastCalibrated?(date) }
+                requestBackfill()
+            case 0x51:         // GlucoseBackfillRx: [51][status][state][id][from:4][to:4][length:4][crc:2][crc:2]
+                backfillHeader = data
+                readBackfill()
             case 0x29:         // SessionStopRx: [29][status][received]...
                 log("Session stop response: status=\(data.count > 1 ? data[1] : 255) received=\(data.count > 2 ? data[2] : 255)")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
@@ -573,6 +599,71 @@ extension DexcomG6Source: CBPeripheralDelegate {
         d.append(UInt8((v >> 16) & 0xFF)); d.append(UInt8((v >> 24) & 0xFF))
     }
 
+    private func u32(_ d: Data, _ i: Int) -> UInt32 {
+        UInt32(d[i]) | (UInt32(d[i + 1]) << 8) | (UInt32(d[i + 2]) << 16) | (UInt32(d[i + 3]) << 24)
+    }
+
+    /// Ask for readings missed in the last 3 hours. Never when only listening.
+    private func requestBackfill() {
+        guard !listenOnly, let control = controlChar, let zero = clockZero, sessionStartSeen != .max,
+              Date().timeIntervalSince(lastBackfillAsk) > 10 * 60, let gap = store?.gap(hours: 3) else { return }
+        let from = max(gap.from.timeIntervalSince(zero) + 60, Double(sessionStartSeen))
+        let to = min(gap.to.timeIntervalSince(zero) - 60, Double(dexNowSeen))
+        guard from > 0, to - from > 120 else { return }
+        lastBackfillAsk = Date()
+        backfillFrames = []; backfillHeader = nil
+        var msg = Data([0x50, 0x05, 0x02, 0x00])   // GlucoseBackfillTx
+        appendUInt32(&msg, UInt32(from)); appendUInt32(&msg, UInt32(to))
+        msg.append(Data(count: 6))
+        appendCRC(&msg)
+        log("Asking for missed readings")
+        send(msg, for: control, type: .withResponse)
+    }
+
+    /// Put a batch of past readings together once all of it has arrived. Layout
+    /// and checks follow CGMBLEKit. Anything that doesn't check out is dropped.
+    private func readBackfill() {
+        guard let h = backfillHeader, h.count == 20, h[1] == 0, h[2] == 1, let zero = clockZero else { return }
+        let joined = backfillFrames.reduce(into: Data()) { $0.append($1) }
+        guard !joined.isEmpty, joined.count == Int(u32(h, 12)) else { return }
+        let frames = backfillFrames
+        backfillHeader = nil; backfillFrames = []
+        guard crc16(joined) == UInt16(h[16]) | (UInt16(h[17]) << 8) else { log("Missed readings arrived damaged, skipped"); return }
+        let body = [UInt8](frames.reduce(into: Data()) { $0.append($1.dropFirst(2)) }.dropFirst(4))
+        var times: [UInt32] = [], out: [GlucoseReading] = []
+        for i in stride(from: 0, to: body.count - 7, by: 8) {
+            let r = Data(body[i..<(i + 8)])
+            let t = u32(r, 0)
+            let value = Int((UInt16(r[4]) | (UInt16(r[5]) << 8)) & 0x0FFF)
+            times.append(t)
+            guard [0x06, 0x07, 0x0e].contains(r[6]), (39...401).contains(value) else { continue }
+            out.append(GlucoseReading(value: value, date: zero.addingTimeInterval(Double(t)),
+                                      trend: Self.arrow(Int8(bitPattern: r[7])) ?? .none))
+        }
+        guard times.first == u32(h, 4), times.last == u32(h, 8), times == times.sorted() else {
+            log("Missed readings in an unknown format, skipped"); return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            let n = self.store?.fill(out, check: false) ?? 0
+            self.log("Filled in \(n) missed readings from the transmitter")
+        }
+    }
+
+    /// The transmitter's own trend, in tenths of mg/dL per minute. 127 is unknown.
+    private static func arrow(_ byte: Int8) -> TrendDirection? {
+        guard byte != Int8.max && byte != Int8.min else { return nil }
+        switch Double(byte) / 10 {
+        case 3...:       return .doubleUp
+        case 2..<3:      return .singleUp
+        case 1..<2:      return .fortyFiveUp
+        case -1 ..< 1:   return .flat
+        case -2 ..< -1:  return .fortyFiveDown
+        case -3 ..< -2:  return .singleDown
+        default:         return .doubleDown
+        }
+    }
+
     private func parseGlucose(_ data: Data) {
         // [opcode][status][sequence:4][timestamp:4][glucose:2][state][trend]
         guard data.count >= 14 else { log("Short glucose message (\(data.count))"); return }
@@ -601,6 +692,8 @@ extension DexcomG6Source: CBPeripheralDelegate {
                 session(.paused("The sensor is having trouble (state \(state)). This often clears by itself."))
             }
         }
+        // Past readings arrive here, whether the Dexcom app or Gluco asked.
+        if let b = backfillChar { peripheral?.setNotifyValue(true, for: b) }
         // Then ask when this session started, for Insertion Time.
         if !pendingStart { requestTransmitterTime() }
     }
@@ -639,6 +732,12 @@ private extension DexcomG6Source {
 
     /// CRC-16/XMODEM over the message, appended little-endian (tuning point on-device).
     func appendCRC(_ msg: inout Data) {
+        let crc = crc16(msg)
+        msg.append(UInt8(crc & 0xFF))
+        msg.append(UInt8((crc >> 8) & 0xFF))
+    }
+
+    func crc16(_ msg: Data) -> UInt16 {
         var crc: UInt16 = 0x0000
         for b in msg {
             crc ^= UInt16(b) << 8
@@ -646,7 +745,6 @@ private extension DexcomG6Source {
                 crc = (crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : (crc << 1)
             }
         }
-        msg.append(UInt8(crc & 0xFF))
-        msg.append(UInt8((crc >> 8) & 0xFF))
+        return crc
     }
 }

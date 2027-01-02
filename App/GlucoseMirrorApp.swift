@@ -40,7 +40,9 @@ struct GlucoseMirrorApp: App {
                     store.configureShare(low: settings.low, high: settings.high,
                                          urgentLow: settings.urgentLow, urgentHigh: settings.urgentHigh,
                                          label: settings.displaySensor.rawValue)
-                    store.onNewReading = { [weak store] reading in
+                    store.onFilled = { [weak store] in WatchLink.shared.send(store?.readings ?? []) }
+                    store.onNewReading = { [weak store, weak controller] reading in
+                        controller?.fillGaps(from: settings)
                         WatchLink.shared.send(store?.readings ?? [])
                         AlertEngine.shared.evaluate(value: reading.value, at: reading.date, settings: settings)
                         AlertEngine.shared.armNoData(after: reading.date, settings: settings)

@@ -52,18 +52,26 @@ final class CGMController: ObservableObject {
         let g4Serial = settings.g4Serial.trimmingCharacters(in: .whitespacesAndNewlines)
         let g7Code = settings.g7Code.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        if [InputSource.g4, .g6, .g7, .libre3].contains(settings.inputSource) { store.restoreSaved() }
+        if [InputSource.g6app, .g4, .g6, .g7, .libre3].contains(settings.inputSource) { store.restoreSaved() }
+        lastFill = .distantPast
 
         // Exactly one source, chosen explicitly. No precedence, no fallback.
         switch settings.inputSource {
-        case .g6 where !serial.isEmpty:
+        case .g6 where !serial.isEmpty, .g6app where !serial.isEmpty:
             status = "Starting Bluetooth…"; log = []
-            let g6 = DexcomG6Source(transmitterID: serial, listenOnly: settings.g6WithDexcomApp)
+            let g6 = DexcomG6Source(transmitterID: serial, listenOnly: settings.inputSource == .g6app)
             g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g6.onLog = appendLog
             let key = "sensorStart.g6." + serial.uppercased()
             sensorLife = 10 * 86400
             sensorStart = UserDefaults.standard.object(forKey: key) as? Date
+            g6.onMissed = { [weak self, weak settings] in
+                // Give the Dexcom app's own upload time to reach the internet.
+                self?.stayAwake(26)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                    if let self = self, let settings = settings { self.fillGaps(from: settings, now: true) }
+                }
+            }
             g6.onLink = { [weak self, weak g6] l in
                 guard let self = self, let g6 = g6, self.source === g6 else { return }
                 if l == .paired { self.lastContact = Date() }
@@ -178,18 +186,61 @@ final class CGMController: ObservableObject {
     /// to reach the internet. Asks iOS for the time to finish.
     private func fetchOnWake() {
         lastWake = Date()
+        stayAwake(26)
+        (source as? FetchingSource)?.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            (self?.source as? FetchingSource)?.refresh()
+        }
+    }
+
+    private var lastFill = Date.distantPast
+    private var shareFiller: DexcomShareSource?
+
+    /// A direct sensor only gives what Gluco was there to hear. Fill the holes in
+    /// the last 24 hours from Nightscout, or Dexcom Share if that adds nothing.
+    func fillGaps(from settings: AppSettings, now: Bool = false) {
+        guard [InputSource.g6app, .g4, .g6, .g7, .libre3].contains(connectedInput) else { return }
+        guard now || (Date().timeIntervalSince(lastFill) > 10 * 60 && store.gap(hours: 24) != nil) else { return }
+        lastFill = Date()
+        stayAwake(20)
+        let url = settings.nightscoutURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !url.isEmpty, url != "https://", url != "http://" else { fillFromShare(settings); return }
+        NightscoutSource.fetchHistory(base: url, token: settings.nightscoutToken, count: 300,
+                                      since: Date().addingTimeInterval(-24 * 3600)) { [weak self, weak settings] past in
+            guard let self = self, let settings = settings else { return }
+            let n = self.store.fill(past, check: true)
+            if n > 0 { self.appendLog("Filled in \(n) readings from Nightscout") } else { self.fillFromShare(settings) }
+        }
+    }
+
+    private func fillFromShare(_ settings: AppSettings) {
+        // Nothing filled so far. Unless this does, wait longer before retrying.
+        lastFill = Date().addingTimeInterval(20 * 60)
+        let user = settings.shareUsername.trimmingCharacters(in: .whitespaces)
+        guard !user.isEmpty, !settings.sharePassword.isEmpty else { return }
+        let share = DexcomShareSource(username: user, password: settings.sharePassword, outsideUS: settings.shareOutsideUS)
+        shareFiller = share
+        share.fetchOnce { [weak self] past in
+            guard let self = self else { return }
+            self.shareFiller = nil
+            let n = self.store.fill(past, check: true)
+            if n > 0 {
+                self.lastFill = Date()
+                self.appendLog("Filled in \(n) readings from Dexcom Share")
+            }
+        }
+    }
+
+    /// Ask iOS to let Gluco finish a fetch that began in the background.
+    private func stayAwake(_ seconds: Double) {
         let app = UIApplication.shared
         var task = UIBackgroundTaskIdentifier.invalid
         let end = {
             guard task != .invalid else { return }
             app.endBackgroundTask(task); task = .invalid
         }
-        task = app.beginBackgroundTask(withName: "gluco.wake", expirationHandler: end)
-        (source as? FetchingSource)?.refresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
-            (self?.source as? FetchingSource)?.refresh()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: end)
-        }
+        task = app.beginBackgroundTask(withName: "gluco.fetch", expirationHandler: end)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: end)
     }
 
     /// Apply Share upload changes right away, without reconnecting the sensor.
@@ -204,7 +255,7 @@ final class CGMController: ObservableObject {
     /// Share so it shows in the Follow app.
     private func startUploadIfNeeded(from settings: AppSettings) {
         // The Dexcom app already uploads these readings. Two uploaders would clash.
-        if settings.inputSource == .g6 && settings.g6WithDexcomApp { return }
+        if settings.inputSource == .g6app { return }
         guard settings.shareUploadOn,
               !settings.shareUsername.trimmingCharacters(in: .whitespaces).isEmpty,
               !settings.sharePassword.isEmpty else { return }

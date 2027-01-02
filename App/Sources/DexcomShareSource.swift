@@ -35,6 +35,10 @@ final class DexcomShareSource: NSObject, FetchingSource {
 
     func refresh() { poll() }
 
+    /// Fetch the last 24 hours once, for filling gaps, without becoming the source.
+    func fetchOnce(_ done: @escaping ([GlucoseReading]) -> Void) { onHistory = done; poll() }
+    private var onHistory: (([GlucoseReading]) -> Void)?
+
     func stop() { timer?.invalidate(); timer = nil }
 
     private func status(_ s: String) { DispatchQueue.main.async { self.onStatus?(s) } }
@@ -114,6 +118,7 @@ final class DexcomShareSource: NSObject, FetchingSource {
             }
             guard !readings.isEmpty else { done(false); return }
             DispatchQueue.main.async {
+                if let history = self.onHistory { history(readings); return }
                 self.store?.replaceAll(readings)
                 self.status("Connected to Dexcom Share")
             }

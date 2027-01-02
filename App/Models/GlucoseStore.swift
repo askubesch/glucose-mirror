@@ -74,6 +74,51 @@ final class GlucoseStore: ObservableObject {
         readings = GlucoseShare.loadReadings().filter { $0.date >= cutoff }.sorted { $0.date < $1.date }
     }
 
+    /// Called when older readings were filled in, so the watch can redraw.
+    var onFilled: (() -> Void)?
+
+    /// The stretch that holds every gap in the last `hours`, or nil if complete.
+    func gap(hours: Double) -> (from: Date, to: Date)? {
+        let end = Date(), start = end.addingTimeInterval(-hours * 3600)
+        let marks = [start] + readings.map(\.date).filter { $0 > start && $0 < end } + [end]
+        var from: Date?, to: Date?
+        for (a, b) in zip(marks, marks.dropFirst()) where b.timeIntervalSince(a) > 450 {
+            if from == nil { from = a }
+            to = b
+        }
+        guard let f = from, let t = to else { return nil }
+        return (f, t)
+    }
+
+    /// Put missing readings in their place. Ones we already have are kept as is.
+    /// With `check`, the extra readings must agree with ours where they overlap,
+    /// so data from someone else's site can never be mixed in.
+    @discardableResult
+    func fill(_ extra: [GlucoseReading], check: Bool) -> Int {
+        if check {
+            var seen = 0, agree = 0
+            for r in readings {
+                guard let e = extra.min(by: { abs($0.date.timeIntervalSince(r.date)) < abs($1.date.timeIntervalSince(r.date)) }),
+                      abs(e.date.timeIntervalSince(r.date)) < 150 else { continue }
+                seen += 1
+                if abs(e.value - r.value) <= 20 { agree += 1 }
+            }
+            guard seen >= 2, Double(agree) >= Double(seen) * 0.8 else { return 0 }
+        }
+        let oldest = Date().addingTimeInterval(-60 * 60 * 25), newest = Date().addingTimeInterval(60)
+        var all = readings
+        for e in extra where e.date > oldest && e.date < newest {
+            if !all.contains(where: { abs($0.date.timeIntervalSince(e.date)) < 150 }) { all.append(e) }
+        }
+        let added = all.count - readings.count
+        guard added > 0 else { return 0 }
+        let before = readings.last?.date ?? .distantPast
+        readings = all.sorted { $0.date < $1.date }
+        pushShare()
+        if let last = readings.last, last.date > before { onNewReading?(last) } else { onFilled?() }
+        return added
+    }
+
     func add(_ reading: GlucoseReading) {
         readings.append(reading)
         // Keep 24h of 5-min samples plus headroom.

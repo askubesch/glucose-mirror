@@ -64,17 +64,13 @@ struct SettingsView: View {
                 if [.nightscout, .dexcomShare, .libreLinkUp].contains(picked) { wakeRows }
 
                 // Steps that come after Connect, each confirmed on screen.
-                if picked == .g6 && pickedIsConnected { G6SetupRows() }
+                if isG6 && pickedIsConnected { G6SetupRows() }
 
                 // Optional push to Dexcom Share, any direct sensor including Libre 3.
                 // Last, because readings have to come in before they can go out.
                 if isDirectSensor {
                     shareLogin
                     Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
-                    if picked == .g6 && settings.g6WithDexcomApp {
-                        Text("The Dexcom app already uploads to Share, so Gluco won't upload while it's listening.")
-                            .font(.footnote).foregroundColor(.secondary)
-                    }
                 }
             } header: {
                 Text("Input source")
@@ -203,16 +199,14 @@ struct SettingsView: View {
                 .font(.footnote).foregroundColor(.secondary)
         }
 
-        if picked == .g6 {
+        if isG6 {
             TextField("Transmitter serial (6 characters)", text: $settings.transmitterID)
                 .textInputAutocapitalization(.characters)
                 .disableAutocorrection(true)
                 .disabled(pickedIsConnected)
-            Toggle("I'm also using the Dexcom G6 app", isOn: $settings.g6WithDexcomApp)
-                .disabled(pickedIsConnected)
-            Text(settings.g6WithDexcomApp
-                 ? "Gluco only listens. The Dexcom app on this iPhone runs the transmitter, so start and calibrate sensors there."
-                 : "Gluco runs the transmitter itself. Turn this on if the Dexcom app is using it, or the two will compete.")
+            Text(picked == .g6app
+                 ? "Gluco listens while the Dexcom G6 app on this iPhone runs the transmitter. Start and calibrate sensors in that app. Missed readings are filled in from Nightscout or Dexcom Share if you've set one up."
+                 : "Gluco runs the transmitter itself. Don't use this while the Dexcom G6 app is using it. Pick Dexcom G6 app instead.")
                 .font(.footnote).foregroundColor(.secondary)
         }
 
@@ -246,7 +240,7 @@ struct SettingsView: View {
             Text(m).font(.footnote).foregroundColor(.secondary)
         }
         // The G6 shows its own steps in place of this one line.
-        if !controller.status.isEmpty && !(picked == .g6 && pickedIsConnected) {
+        if !controller.status.isEmpty && !(isG6 && pickedIsConnected) {
             HStack(spacing: 8) {
                 Image(systemName: statusIcon).foregroundColor(statusColor)
                 Text(controller.status).foregroundColor(.secondary)
@@ -257,7 +251,7 @@ struct SettingsView: View {
     private var connectLabel: String {
         if connecting { return "Connecting\u{2026}" }
         if !pickedIsConnected { return "Connect" }
-        return picked == .g6 && controller.link != .paired ? "Cancel" : "Disconnect"
+        return isG6 && controller.link != .paired ? "Cancel" : "Disconnect"
     }
 
     /// What is still needed before Connect can do anything, or nil when ready.
@@ -274,7 +268,7 @@ struct SettingsView: View {
             return blank(settings.libreEmail) || settings.librePassword.isEmpty ? "Enter your LibreLinkUp login." : nil
         case .libre3: return settings.libreCredentials == nil ? "Scan your sensor first." : nil
         case .g4: return blank(settings.g4Serial) ? "Enter the receiver serial." : nil
-        case .g6:
+        case .g6, .g6app:
             let n = settings.transmitterID.trimmingCharacters(in: .whitespaces).count
             return n == 6 ? nil : "Enter the 6 character serial from the back of the transmitter."
         case .g7: return ""
@@ -303,6 +297,7 @@ struct SettingsView: View {
         return "v\(v) (\(b))"
     }
 
+    private var isG6: Bool { picked == .g6 || picked == .g6app }
     private var isDirectSensor: Bool { [.g4, .g6, .g7, .libre3].contains(picked) }
 
     private var statusIcon: String {

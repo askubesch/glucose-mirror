@@ -181,7 +181,7 @@ struct G6SetupRows: View {
         controller.startNewG6Session(code: settings.g6SensorCode)
     }
 
-    private var listening: Bool { settings.g6WithDexcomApp }
+    private var listening: Bool { controller.connectedInput == .g6app }
     private var codeOK: Bool { G6SensorCode.isValid(settings.g6SensorCode) }
     private var serial: String { settings.transmitterID.trimmingCharacters(in: .whitespaces).uppercased() }
     private var warmupText: String {

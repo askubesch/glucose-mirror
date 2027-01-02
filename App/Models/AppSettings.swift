@@ -26,7 +26,7 @@ enum SensorType: String, CaseIterable, Identifiable {
 }
 
 enum InputSource: String, CaseIterable, Identifiable {
-    case off, nightscout, dexcomShare, libreLinkUp, g4, g6, g7, libre3
+    case off, nightscout, dexcomShare, libreLinkUp, g6app, g4, g6, g7, libre3
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -35,7 +35,8 @@ enum InputSource: String, CaseIterable, Identifiable {
         case .dexcomShare:  return "Dexcom Share"
         case .libreLinkUp:  return "LibreLinkUp (Libre shared)"
         case .g4:           return "Dexcom G4"
-        case .g6:           return "Dexcom G6"
+        case .g6app:        return "Dexcom G6 app"
+        case .g6:           return "Dexcom G6 (direct)"
         case .g7:           return "Dexcom G7"
         case .libre3:       return "Libre 3 (direct)"
         }
@@ -98,7 +99,6 @@ final class AppSettings: ObservableObject {
     @Published var urgentHighRepeat: Int { didSet { d.set(urgentHighRepeat, forKey: "urgentHighRepeat") } }
     // Alert when readings stop arriving.
     // Use the G6 transmitter's 5 minute wake to refresh internet sources.
-    @Published var g6WithDexcomApp: Bool { didSet { d.set(g6WithDexcomApp, forKey: "g6WithDexcomApp") } }
     @Published var wakeWithG6: Bool { didSet { d.set(wakeWithG6, forKey: "wakeWithG6") } }
     @Published var noDataOn: Bool { didSet { d.set(noDataOn, forKey: "noDataOn") } }
     @Published var noDataMinutes: Int { didSet { d.set(noDataMinutes, forKey: "noDataMinutes") } }
@@ -181,7 +181,6 @@ final class AppSettings: ObservableObject {
         highRepeat = d.object(forKey: "highRepeat") as? Int ?? 60
         urgentHighFor = d.object(forKey: "urgentHighFor") as? Int ?? 0
         urgentHighRepeat = d.object(forKey: "urgentHighRepeat") as? Int ?? 30
-        g6WithDexcomApp = d.object(forKey: "g6WithDexcomApp") as? Bool ?? true   // safe default: only listen
         wakeWithG6 = d.object(forKey: "wakeWithG6") as? Bool ?? false
         noDataOn = d.object(forKey: "noDataOn") as? Bool ?? false
         noDataMinutes = d.object(forKey: "noDataMinutes") as? Int ?? 20
@@ -202,6 +201,16 @@ final class AppSettings: ObservableObject {
         libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
         inputSourceRaw = d.object(forKey: "inputSourceRaw") as? String ?? "off"
         libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
+        // Listening to the Dexcom app used to be a switch under Dexcom G6. Move
+        // anyone on it once, so an update never starts driving the transmitter
+        // while the Dexcom app is using it.
+        if !d.bool(forKey: "g6appMoved") {
+            d.set(true, forKey: "g6appMoved")
+            if inputSourceRaw == "g6", d.object(forKey: "g6WithDexcomApp") as? Bool ?? true {
+                inputSourceRaw = "g6app"
+                d.set("g6app", forKey: "inputSourceRaw")
+            }
+        }
         if d.object(forKey: "inputSourceRaw") == nil {
             let ns = (d.object(forKey: "nightscoutURL") as? String ?? "")
             if !transmitterID.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -209,7 +218,7 @@ final class AppSettings: ObservableObject {
                 case "G4": inputSourceRaw = "g4"
                 case "G7": inputSourceRaw = "g7"
                 case "Libre3Plus": inputSourceRaw = "libre3"
-                default:   inputSourceRaw = "g6"
+                default:   inputSourceRaw = "g6app"   // safe: only listens
                 }
             } else if libreCredentials != nil {
                 inputSourceRaw = "libre3"
@@ -260,7 +269,7 @@ final class AppSettings: ObservableObject {
         switch inputSource {
         case .libre3: return .libre3plus
         case .g4:     return .g4
-        case .g6:     return .g6
+        case .g6, .g6app: return .g6
         case .g7:     return .g7
         default:      return nightscoutSensor
         }
