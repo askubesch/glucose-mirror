@@ -200,6 +200,7 @@ final class AppSettings: ObservableObject {
         libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
         libreDirectOn = d.object(forKey: "libreDirectOn") as? Bool ?? false
         inputSourceRaw = d.object(forKey: "inputSourceRaw") as? String ?? "off"
+        libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
         if d.object(forKey: "inputSourceRaw") == nil {
             let ns = (d.object(forKey: "nightscoutURL") as? String ?? "")
             if !transmitterID.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -219,7 +220,6 @@ final class AppSettings: ObservableObject {
                 inputSourceRaw = "dexcomShare"
             }
         }
-        libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
     }
 
     var sensorType: SensorType {
