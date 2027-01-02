@@ -43,6 +43,13 @@ final class DexcomG6Source: NSObject, GlucoseSource {
     var onLink: ((SensorLink) -> Void)?
     var onSessionState: ((SensorSession) -> Void)?
     var onStartResult: ((String?) -> Void)?   // nil means accepted
+    var onCalibration: ((CalibrationState) -> Void)?
+    var onLastCalibrated: ((Date?) -> Void)?
+    private var pendingCal: (value: Int, taken: Date)?
+    private var dexNowSeen: UInt32 = 0
+    private var sessionStartSeen: UInt32 = .max
+    private func calibration(_ c: CalibrationState) { DispatchQueue.main.async { self.onCalibration?(c) } }
+
     private var isPaired = false
     private var hold = false     // an error or the Pair prompt stays up until it's resolved
     private func link(_ l: SensorLink) { DispatchQueue.main.async { self.onLink?(l) } }
@@ -328,7 +335,30 @@ extension DexcomG6Source: CBPeripheralDelegate {
                     log(active ? "Session age \((dexNow - started) / 3600) hours" : "No sensor session running")
                     DispatchQueue.main.async { self.onSession?(date) }
                     if !active { session(.none) }
+                    dexNowSeen = dexNow; sessionStartSeen = active ? started : .max
+                    if pendingCal != nil { sendCalibration(dexNow: dexNow, active: active) }
+                    else { requestLastCalibration() }
                 }
+            case 0x35:         // CalibrateRx: [35][info][result][crc:2]
+                let result = data.count > 2 ? data[2] : 255
+                log("Calibration response: \(result)")
+                let value = pendingCal?.value ?? 0
+                pendingCal = nil
+                switch result {
+                case 0x00, 0x06, 0x0d: calibration(.accepted(value, needsSecond: result == 0x06))
+                case 0x08: calibration(.failed("The transmitter rejected \(value). Wash your hands, take a new fingerstick, and try again."))
+                case 0x0b: calibration(.failed("The sensor is stopped, so it can't be calibrated."))
+                case 0x0e: calibration(.failed("The sensor isn't ready to be calibrated yet."))
+                default:   calibration(.failed("The transmitter answered with code \(result)."))
+                }
+                requestLastCalibration()
+            case 0x33:         // CalibrationDataRx: glucose at 11, transmitter time at 13
+                guard data.count >= 19 else { log("Short calibration data"); return }
+                let when = UInt32(data[13]) | (UInt32(data[14]) << 8) | (UInt32(data[15]) << 16) | (UInt32(data[16]) << 24)
+                // Only one made during this sensor's session counts.
+                let real = sessionStartSeen != .max && when >= sessionStartSeen && when <= dexNowSeen
+                let date: Date? = real ? Date().addingTimeInterval(-Double(dexNowSeen - when)) : nil
+                DispatchQueue.main.async { self.onLastCalibrated?(date) }
             case 0x29:         // SessionStopRx: [29][status][received]...
                 log("Session stop response: status=\(data.count > 1 ? data[1] : 255) received=\(data.count > 2 ? data[2] : 255)")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
@@ -382,6 +412,40 @@ extension DexcomG6Source: CBPeripheralDelegate {
         status("Starting new sensor…")
         session(.starting)
         if let p = peripheral { central?.cancelPeripheralConnection(p) } else { beginScan() }
+    }
+
+    /// Queue a fingerstick. It goes out the next time the transmitter wakes.
+    func calibrate(_ value: Int) {
+        guard (40...400).contains(value) else { return }
+        pendingCal = (value, Date())
+        calibration(.waiting(value))
+        log("Calibration \(value) waiting for the transmitter")
+    }
+
+    private func sendCalibration(dexNow: UInt32, active: Bool) {
+        guard let control = controlChar, let cal = pendingCal else { return }
+        let age = Date().timeIntervalSince(cal.taken)
+        guard active else {
+            pendingCal = nil; calibration(.failed("No sensor is running, so it wasn't sent.")); return
+        }
+        guard age < 10 * 60 else {
+            pendingCal = nil
+            calibration(.failed("The transmitter didn't wake in time and that fingerstick is too old now. Nothing was sent. Take a new one."))
+            return
+        }
+        var msg = Data([0x34])            // CalibrateGlucoseTx
+        msg.append(UInt8(cal.value & 0xFF)); msg.append(UInt8(cal.value >> 8))
+        appendUInt32(&msg, dexNow - UInt32(max(0, age)))   // when the fingerstick was taken
+        appendCRC(&msg)
+        log("Sending calibration \(cal.value)")
+        peripheral?.writeValue(msg, for: control, type: .withResponse)
+    }
+
+    private func requestLastCalibration() {
+        guard let control = controlChar else { return }
+        var msg = Data([0x32])            // CalibrationDataTx
+        appendCRC(&msg)
+        peripheral?.writeValue(msg, for: control, type: .withResponse)
     }
 
     private func requestTransmitterTime() {
@@ -442,7 +506,7 @@ extension DexcomG6Source: CBPeripheralDelegate {
             case 0x02: status("Sensor warming up"); session(.warmup)
             case 0x04, 0x05:
                 status("Sensor needs a fingerstick calibration")
-                session(.ended("It was started without a code, so it's waiting for a fingerstick calibration. Starting it again with its code avoids that."))
+                session(.needsCalibration)
             case 0x0b, 0x0c, 0x0f, 0x10, 0x11:
                 status("Sensor failed or session ended")
                 session(.ended("The transmitter says this sensor failed or its session ended (state \(state))."))

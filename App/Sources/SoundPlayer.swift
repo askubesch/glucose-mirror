@@ -38,6 +38,7 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
         remaining = 0
         player?.stop()
         player = nil
+        BackgroundKeeper.shared.resume()
     }
 
     private func playOnce() {
@@ -52,7 +53,7 @@ final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        guard remaining > 0 else { return }
+        guard remaining > 0 else { BackgroundKeeper.shared.resume(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + gap) { [weak self] in
             self?.playOnce()
         }

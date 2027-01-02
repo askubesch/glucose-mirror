@@ -143,7 +143,6 @@ struct SettingsView: View {
                 .keyboardType(.emailAddress)
             SecureField("LibreLinkUp password", text: $settings.librePassword)
             Toggle("Outside the US", isOn: $settings.libreOutsideUS)
-            Toggle("Pull readings from Libre", isOn: $settings.librePullOn)
         }
 
         if picked == .libre3 {

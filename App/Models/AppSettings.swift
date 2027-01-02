@@ -8,10 +8,6 @@ enum SensorType: String, CaseIterable, Identifiable {
     case libre3plus = "Libre3Plus"
     var id: String { rawValue }
 
-    /// The Dexcom models only - the ones that pair over Bluetooth with a serial.
-    /// Libre uses an NFC scan instead, so it is left out of the Dexcom pairing picker.
-    static var dexcomCases: [SensorType] { [.g4, .g6, .g7] }
-
     /// Full label for headers and the wide widget, e.g. "Dexcom G6" / "FreeStyle Libre 3+".
     var displayName: String {
         switch self {
@@ -113,7 +109,6 @@ final class AppSettings: ObservableObject {
     @Published var sharePassword: String { didSet { d.set(sharePassword, forKey: "sharePassword") } }
     @Published var shareOutsideUS: Bool { didSet { d.set(shareOutsideUS, forKey: "shareOutsideUS") } }
     @Published var shareUploadOn: Bool { didSet { d.set(shareUploadOn, forKey: "shareUploadOn") } }
-    @Published var sharePullOn: Bool { didSet { d.set(sharePullOn, forKey: "sharePullOn") } }
     /// Sensor name the watch shows ("G4"/"G6"/"G7"), pushed from the phone's active source.
     @Published var sensorLabel: String = "G6"
     @Published var shareUploadSerial: String { didSet { d.set(shareUploadSerial, forKey: "shareUploadSerial") } }
@@ -121,7 +116,6 @@ final class AppSettings: ObservableObject {
     @Published var libreEmail: String { didSet { d.set(libreEmail, forKey: "libreEmail") } }
     @Published var librePassword: String { didSet { d.set(librePassword, forKey: "librePassword") } }
     @Published var libreOutsideUS: Bool { didSet { d.set(libreOutsideUS, forKey: "libreOutsideUS") } }
-    @Published var librePullOn: Bool { didSet { d.set(librePullOn, forKey: "librePullOn") } }
     // Direct Libre: the NFC-scanned sensor identity (JSON) and the mode toggle.
     @Published var libreSensorJSON: String { didSet { d.set(libreSensorJSON, forKey: "libreSensorJSON") } }
     // The single chosen input source. Exactly one source is ever used.
@@ -196,12 +190,10 @@ final class AppSettings: ObservableObject {
         sharePassword = d.object(forKey: "sharePassword") as? String ?? ""
         shareOutsideUS = d.object(forKey: "shareOutsideUS") as? Bool ?? false
         shareUploadOn = d.object(forKey: "shareUploadOn") as? Bool ?? false
-        sharePullOn = d.object(forKey: "sharePullOn") as? Bool ?? false
         shareUploadSerial = d.object(forKey: "shareUploadSerial") as? String ?? "SM00000000"
         libreEmail = d.object(forKey: "libreEmail") as? String ?? ""
         librePassword = d.object(forKey: "librePassword") as? String ?? ""
         libreOutsideUS = d.object(forKey: "libreOutsideUS") as? Bool ?? false
-        librePullOn = d.object(forKey: "librePullOn") as? Bool ?? false
         libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
         inputSourceRaw = d.object(forKey: "inputSourceRaw") as? String ?? "off"
         libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
@@ -218,9 +210,9 @@ final class AppSettings: ObservableObject {
                 inputSourceRaw = "libre3"
             } else if !ns.isEmpty && ns != "https://" && ns != "http://" {
                 inputSourceRaw = "nightscout"
-            } else if librePullOn && !libreEmail.trimmingCharacters(in: .whitespaces).isEmpty {
+            } else if d.bool(forKey: "librePullOn") && !libreEmail.trimmingCharacters(in: .whitespaces).isEmpty {
                 inputSourceRaw = "libreLinkUp"
-            } else if sharePullOn && !shareUsername.trimmingCharacters(in: .whitespaces).isEmpty {
+            } else if d.bool(forKey: "sharePullOn") && !shareUsername.trimmingCharacters(in: .whitespaces).isEmpty {
                 inputSourceRaw = "dexcomShare"
             }
         }

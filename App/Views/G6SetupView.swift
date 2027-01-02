@@ -10,6 +10,9 @@ struct G6SetupRows: View {
     @EnvironmentObject var controller: CGMController
     @State private var showReplace = false
     @State private var confirmStart = false
+    @State private var showCalibrate = false
+    @State private var calText = ""
+    @State private var confirmCal = false
 
     var body: some View {
         transmitterStep
@@ -63,6 +66,13 @@ struct G6SetupRows: View {
         case .running:
             StepRow(.done, "Sensor running", nil)
             timeRows
+            calibrationRows
+            replaceRows
+        case .needsCalibration:
+            StepRow(.action, "Sensor needs a fingerstick",
+                    "It was started without a code, so it gives no readings until you calibrate it.")
+            timeRows
+            calibrationRows
             replaceRows
         case .paused(let why):
             StepRow(.problem, "No reading right now", why)
@@ -81,7 +91,47 @@ struct G6SetupRows: View {
                 LabeledRow(title: "Sensor Expires", value: SettingsView.fmt.string(from: start.addingTimeInterval(life)))
             }
         }
-        LabeledRow(title: "Last Calibration", value: "None")
+    }
+
+    @ViewBuilder private var calibrationRows: some View {
+        LabeledRow(title: "Last Calibrated",
+                   value: controller.lastCalibrated.map { SettingsView.fmt.string(from: $0) } ?? "None")
+        switch controller.calibration {
+        case .idle: EmptyView()
+        case .waiting(let v):
+            StepRow(.working, "Calibration \(v) waiting to send", "It goes out the next time the transmitter wakes, within about 5 minutes.")
+        case .accepted(let v, let second):
+            StepRow(second ? .action : .done, "Calibration \(v) accepted", second ? "The transmitter wants a second fingerstick." : nil)
+        case .failed(let why):
+            StepRow(.problem, "Calibration not accepted", why)
+        }
+        Button(showCalibrate ? "Cancel calibration" : "Enter a calibration") {
+            showCalibrate.toggle(); calText = ""; hideKeyboard()
+        }
+        if showCalibrate {
+            TextField("Fingerstick (mg/dL)", text: $calText)
+                .keyboardType(.numberPad)
+            Button("Send to transmitter") { hideKeyboard(); confirmCal = true }
+                .disabled(calValue == nil)
+                .confirmationDialog("Calibrate to \(calValue ?? 0) mg/dL?", isPresented: $confirmCal, titleVisibility: .visible) {
+                    Button("Send") {
+                        if let v = calValue { controller.calibrateG6(v) }
+                        showCalibrate = false; calText = ""
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(calMessage)
+                }
+        }
+    }
+
+    private var calValue: Int? {
+        guard let v = Int(calText.trimmingCharacters(in: .whitespaces)), (40...400).contains(v) else { return nil }
+        return v
+    }
+    private var calMessage: String {
+        let now = store.isStale ? "" : (store.latest.map { "The sensor reads \($0.value) now. " } ?? "")
+        return now + "This changes the readings the transmitter gives from here on. Use a fresh fingerstick from clean hands while your glucose is steady."
     }
 
     @ViewBuilder private var replaceRows: some View {

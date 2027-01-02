@@ -18,6 +18,8 @@ final class CGMController: ObservableObject {
     @Published private(set) var session: SensorSession = .unknown
     @Published private(set) var startError: String?
     @Published private(set) var lastContact: Date?
+    @Published private(set) var calibration: CalibrationState = .idle
+    @Published private(set) var lastCalibrated: Date?
     @Published private(set) var status: String = ""
     @Published private(set) var log: [String] = []
 
@@ -41,6 +43,7 @@ final class CGMController: ObservableObject {
         sensorStart = nil
         sensorLife = nil
         link = .idle; session = .unknown; startError = nil; lastContact = nil
+        calibration = .idle; lastCalibrated = nil
         let g4Serial = settings.g4Serial.trimmingCharacters(in: .whitespacesAndNewlines)
         let g7Code = settings.g7Code.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -62,6 +65,15 @@ final class CGMController: ObservableObject {
             g6.onSessionState = { [weak self, weak g6] s in
                 guard let self = self, let g6 = g6, self.source === g6 else { return }
                 if self.session != s { self.session = s }
+            }
+            g6.onCalibration = { [weak self, weak g6] c in
+                guard let self = self, let g6 = g6, self.source === g6 else { return }
+                self.calibration = c
+            }
+            g6.onLastCalibrated = { [weak self, weak g6] d in
+                guard let self = self, let g6 = g6, self.source === g6 else { return }
+                if let old = self.lastCalibrated, let new = d, abs(new.timeIntervalSince(old)) < 60 { return }
+                self.lastCalibrated = d
             }
             g6.onStartResult = { [weak self, weak g6, weak settings] err in
                 guard let self = self, let g6 = g6, self.source === g6 else { return }
@@ -134,6 +146,8 @@ final class CGMController: ObservableObject {
                 : "Add this source's details in Settings, then Connect."
         }
         connectedInput = source == nil ? .off : settings.inputSource
+        // These have to fetch readings themselves, so they need Gluco kept awake.
+        BackgroundKeeper.shared.setActive([InputSource.nightscout, .dexcomShare, .libreLinkUp, .g4].contains(connectedInput))
     }
 
     /// Apply Share upload changes right away, without reconnecting the sensor.
@@ -165,6 +179,9 @@ final class CGMController: ObservableObject {
 
     /// Kick off a new G6 sensor session on the live G6 source.
     func startNewG6Session(code: String) { startError = nil; (source as? DexcomG6Source)?.beginNewSession(code: code) }
+
+    /// Send a fingerstick to the G6 transmitter.
+    func calibrateG6(_ value: Int) { (source as? DexcomG6Source)?.calibrate(value) }
 
     private func appendLog(_ line: String) {
         DispatchQueue.main.async {

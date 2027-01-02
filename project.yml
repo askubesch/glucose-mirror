@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "91.0"
-    CURRENT_PROJECT_VERSION: "73"
+    MARKETING_VERSION: "92.0"
+    CURRENT_PROJECT_VERSION: "74"
     CODE_SIGN_STYLE: Automatic
 targets:
   GlucoseMirror:
@@ -34,7 +34,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
-        CFBundleVersion: "73"
+        CFBundleVersion: "74"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -46,6 +46,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         UIBackgroundModes:
+          - audio
           - bluetooth-central
           - bluetooth-peripheral
         UIApplicationSceneManifest:
@@ -80,7 +81,7 @@ targets:
       properties:
         CFBundleDisplayName: Gluco
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
-        CFBundleVersion: "73"
+        CFBundleVersion: "74"
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.kubesch.glucosemirror
         UIDeviceFamily:

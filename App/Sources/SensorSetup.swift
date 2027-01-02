@@ -19,6 +19,15 @@ enum SensorSession: Equatable {
     case starting
     case warmup
     case running
+    case needsCalibration     // waiting for a fingerstick before it gives readings
     case paused(String)       // running, but no usable reading right now
     case ended(String)        // failed or needs replacing
+}
+
+/// A fingerstick on its way to the transmitter, and what came of it.
+enum CalibrationState: Equatable {
+    case idle
+    case waiting(Int)
+    case accepted(Int, needsSecond: Bool)
+    case failed(String)
 }
