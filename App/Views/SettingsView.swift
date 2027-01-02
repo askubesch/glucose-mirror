@@ -75,7 +75,7 @@ struct SettingsView: View {
                     }
                 }
 
-                if settings.inputSource == .dexcomShare || isDirectSensor {
+                if settings.inputSource == .dexcomShare || isDexcomSensor {
                     TextField("Dexcom username", text: $settings.shareUsername)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
@@ -109,7 +109,7 @@ struct SettingsView: View {
                     Toggle("Use direct Bluetooth when available", isOn: $settings.libreDirectOn)
                 }
 
-                if isDirectSensor {
+                if isDexcomSensor {
                     Toggle("Upload readings to Share", isOn: $settings.shareUploadOn)
                 }
 
