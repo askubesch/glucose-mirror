@@ -103,10 +103,11 @@ final class DexcomG7Source: NSObject, GlucoseSource {
     /// G7 glucose record. Offsets are brought up against a live sensor; raw
     /// bytes are logged so the layout can be confirmed on first connection.
     private func parseGlucose(_ data: Data) {
-        guard data.count >= 12 else { log("Short glucose message (\(data.count))"); return }
-        let raw = UInt16(data[10]) | (UInt16(data[11]) << 8)
+        // Layout from G7SensorKit: age at 10, glucose at 12, state at 14 (6 = ok).
+        guard data.count >= 19, data[0] == 0x4e, data[1] == 0 else { log("Short glucose message (\(data.count))"); return }
+        let raw = UInt16(data[12]) | (UInt16(data[13]) << 8)
         let value = Int(raw & 0x0FFF)
-        if value > 0 && value < 600 { publish(glucose: value) }
+        if raw != 0xFFFF && data[14] == 6 { publish(glucose: value) }
         else { log("Glucose bytes: \(data.map { String(format: "%02x", $0) }.joined())") }
     }
 }

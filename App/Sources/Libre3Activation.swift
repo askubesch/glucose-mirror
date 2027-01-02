@@ -137,7 +137,7 @@ extension Libre3Activation: NFCTagReaderSessionDelegate {
 
     // MARK: reply parsing (offsets from Juggluco nfc.cpp)
 
-    struct Header { let securityVersion: UInt16; let state: UInt8; let serial: String }
+    struct Header { let securityVersion: UInt16; let state: UInt8; let serial: String; let wearMinutes: UInt16 }
 
     /// First reply: a lead byte, then 0xA5 padding, then the 26-byte firstnfc.
     static func parseHeader(_ raw: [UInt8]) -> Header? {
@@ -150,7 +150,8 @@ extension Libre3Activation: NFCTagReaderSessionDelegate {
         let state = s[14]
         let serial = String(bytes: s[15..<24], encoding: .ascii)?
             .trimmingCharacters(in: CharacterSet(charactersIn: "\0 ")) ?? ""
-        return Header(securityVersion: secVersion, state: state, serial: serial)
+        return Header(securityVersion: secVersion, state: state, serial: serial,
+                      wearMinutes: UInt16(s[6]) | (UInt16(s[7]) << 8))
     }
 
     /// Activation reply (19 bytes): zero, response[2], deviceAddress[6],
@@ -163,7 +164,8 @@ extension Libre3Activation: NFCTagReaderSessionDelegate {
         return Libre3Credentials(serial: header.serial,
                                  securityVersion: header.securityVersion,
                                  pin: pin, bleAddress: addr, activationTime: act,
-                                 receiverID: account, savedAuthorization: nil)
+                                 receiverID: account, savedAuthorization: nil,
+                                 wearMinutes: header.wearMinutes)
     }
 }
 #endif

@@ -34,6 +34,11 @@ final class DexcomG6Source: NSObject, GlucoseSource {
     private var singleUseToken = Data()
     private var previous: GlucoseReading?
     private var pendingStart = false
+    private var stopSent = false
+    private var pendingCode = ""
+
+    /// Real session start reported by the transmitter, nil when none is running.
+    var onSession: ((Date?) -> Void)?
 
     // Dexcom CGM service and its characteristics (CGMBLEKit UUIDs).
     private let advertServiceUUID = CBUUID(string: "FEBC")
@@ -261,19 +266,39 @@ extension DexcomG6Source: CBPeripheralDelegate {
             case 0x25:         // TransmitterTimeRx: [25][status][currentTime:4][sessionStart:4][crc:2]
                 guard data.count >= 6 else { log("Short transmitter time"); return }
                 let dexNow = UInt32(data[2]) | (UInt32(data[3]) << 8) | (UInt32(data[4]) << 16) | (UInt32(data[5]) << 24)
-                log("Transmitter time = \(dexNow)")
-                sendSessionStart(dexNow: dexNow)
+                guard data.count >= 10 else { log("Short transmitter time"); return }
+                let started = UInt32(data[6]) | (UInt32(data[7]) << 8) | (UInt32(data[8]) << 16) | (UInt32(data[9]) << 24)
+                let active = started != UInt32.max && started <= dexNow
+                if pendingStart {
+                    // A running session has to end before a new one is accepted.
+                    if active && !stopSent { sendSessionStop(dexNow: dexNow) }
+                    else { sendSessionStart(dexNow: dexNow) }
+                } else {
+                    let date: Date? = active ? Date().addingTimeInterval(-Double(dexNow - started)) : nil
+                    log(active ? "Session age \((dexNow - started) / 3600) hours" : "No sensor session running")
+                    DispatchQueue.main.async { self.onSession?(date) }
+                }
+            case 0x29:         // SessionStopRx: [29][status][received]...
+                log("Session stop response: status=\(data.count > 1 ? data[1] : 255) received=\(data.count > 2 ? data[2] : 255)")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                    guard let self = self, self.pendingStart else { return }
+                    self.requestTransmitterTime()
+                }
             case 0x27:         // SessionStartRx: [27][status][received][reqStart:4][sessionStart:4][txTime:4][crc:2]
                 let st = data.count > 1 ? data[1] : 255
                 let received = data.count > 2 ? data[2] : 255
                 log("Session start response: status=\(st) received=\(received)")
                 pendingStart = false
-                if received == 1 {
+                // 1, 5 and 6 are all accepted (5 and 6 are the G6 forms).
+                if st == 0 && [1, 5, 6].contains(received) {
                     status("Sensor started, warming up")
                     log("Sensor session started. Warmup is about 2 hours.")
                 } else {
-                    status("Start not accepted (received=\(received))")
-                    log("Transmitter did not accept the start. Code \(settings_g6code()).")
+                    let why = received == 2 ? "a session is already running"
+                            : received == 3 ? "invalid request"
+                            : received == 4 ? "transmitter clock error" : "code \(received)"
+                    status("Start not accepted: \(why)")
+                    log("Transmitter did not accept the start: \(why)")
                 }
                 requestGlucose()
             default:
@@ -294,8 +319,11 @@ extension DexcomG6Source: CBPeripheralDelegate {
     /// Ask the app to start a brand new sensor session on this transmitter. The
     /// start runs on the next connect+auth cycle, so we drop the current link to
     /// bring one around immediately.
-    func beginNewSession() {
+    func beginNewSession(code: String) {
+        guard G6SensorCode.isValid(code) else { status("That sensor code isn't a valid G6 code"); return }
         pendingStart = true
+        stopSent = false
+        pendingCode = code
         log("Start new sensor requested")
         status("Starting new sensor…")
         if let p = peripheral { central?.cancelPeripheralConnection(p) } else { beginScan() }
@@ -306,16 +334,30 @@ extension DexcomG6Source: CBPeripheralDelegate {
         peripheral?.setNotifyValue(true, for: control)
         var msg = Data([0x24])            // TransmitterTimeTx
         appendCRC(&msg)
-        log("Requesting transmitter time (for session start)")
+        log("Requesting transmitter time")
+        peripheral?.writeValue(msg, for: control, type: .withResponse)
+    }
+
+    private func sendSessionStop(dexNow: UInt32) {
+        guard let control = controlChar else { return }
+        stopSent = true
+        var msg = Data([0x28])            // SessionStopTx
+        appendUInt32(&msg, dexNow)
+        appendCRC(&msg)
+        log("Ending the old session first")
         peripheral?.writeValue(msg, for: control, type: .withResponse)
     }
 
     private func sendSessionStart(dexNow: UInt32) {
-        guard let control = controlChar else { return }
+        guard let control = controlChar,
+              let (a, b) = G6SensorCode.parameters(for: pendingCode) else { return }
         let unix = UInt32(Date().timeIntervalSince1970)
         var msg = Data([0x26])            // SessionStartTx
         appendUInt32(&msg, dexNow)        // startTime: now, in transmitter clock
         appendUInt32(&msg, unix)          // secondsSince1970
+        for v in [a, b, UInt16(0)] {      // calibration values from the sensor code
+            msg.append(UInt8(v & 0xFF)); msg.append(UInt8(v >> 8))
+        }
         appendCRC(&msg)
         log("Starting sensor session (startTime=\(dexNow))")
         peripheral?.writeValue(msg, for: control, type: .withResponse)
@@ -326,15 +368,29 @@ extension DexcomG6Source: CBPeripheralDelegate {
         d.append(UInt8((v >> 16) & 0xFF)); d.append(UInt8((v >> 24) & 0xFF))
     }
 
-    private func settings_g6code() -> String { UserDefaults.standard.string(forKey: "g6SensorCode") ?? "none" }
-
     private func parseGlucose(_ data: Data) {
         // [opcode][status][sequence:4][timestamp:4][glucose:2][state][trend]
         guard data.count >= 14 else { log("Short glucose message (\(data.count))"); return }
         let raw = UInt16(data[10]) | (UInt16(data[11]) << 8)
         let value = Int(raw & 0x0FFF)
         let trend = Int8(bitPattern: data[13])
-        publish(glucose: value, trendByte: trend)
+        // Only these states carry a usable glucose. During warmup, after a
+        // stop or on a failure the number must not reach the screen or alerts.
+        let state = data[12]
+        if [0x06, 0x07, 0x0e].contains(state) {
+            publish(glucose: value, trendByte: trend)
+        } else {
+            log("No usable glucose, sensor state \(state)")
+            switch state {
+            case 0x01: status("No sensor session running")
+            case 0x02: status("Sensor warming up")
+            case 0x04, 0x05: status("Sensor needs a fingerstick calibration")
+            case 0x0b, 0x0c, 0x0f, 0x10, 0x11: status("Sensor failed or session ended")
+            default: status("Sensor has no reading right now")
+            }
+        }
+        // Then ask when this session started, for Insertion Time.
+        if !pendingStart { requestTransmitterTime() }
     }
 }
 

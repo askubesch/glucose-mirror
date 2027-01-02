@@ -9,6 +9,10 @@ final class CGMController: ObservableObject {
     @Published private(set) var sourceName: String = ""
     /// The source actually running now, which can differ from the dropdown.
     @Published private(set) var connectedInput: InputSource = .off
+    /// When the running sensor really started, as reported by the sensor or
+    /// transmitter. Nil when it hasn't been reported. Never estimated.
+    @Published private(set) var sensorStart: Date?
+    @Published private(set) var sensorLife: TimeInterval?
     @Published private(set) var status: String = ""
     @Published private(set) var log: [String] = []
 
@@ -29,6 +33,8 @@ final class CGMController: ObservableObject {
         // Rebuild the Share upload hookup from scratch each time.
         uploadCancellable = nil
         uploader = nil
+        sensorStart = nil
+        sensorLife = nil
 
         // Exactly one source, chosen explicitly. No precedence, no fallback.
         switch settings.inputSource {
@@ -37,6 +43,16 @@ final class CGMController: ObservableObject {
             let g6 = DexcomG6Source(transmitterID: serial)
             g6.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             g6.onLog = appendLog
+            let key = "sensorStart.g6." + serial.uppercased()
+            sensorLife = 10 * 86400
+            sensorStart = UserDefaults.standard.object(forKey: key) as? Date
+            g6.onSession = { [weak self, weak g6] date in
+                guard let self = self, let g6 = g6, self.source === g6 else { return }
+                // The transmitter counts in seconds, so ignore tiny drift.
+                if let old = self.sensorStart, let new = date, abs(new.timeIntervalSince(old)) < 60 { return }
+                self.sensorStart = date
+                UserDefaults.standard.set(date, forKey: key)
+            }
             swap(to: g6); startUploadIfNeeded(from: settings)
 
         case .g7 where !serial.isEmpty:
@@ -58,6 +74,8 @@ final class CGMController: ObservableObject {
             let libre3 = Libre3DirectSource(credentials: settings.libreCredentials!)
             libre3.onStatus = { [weak self] msg in DispatchQueue.main.async { self?.status = msg } }
             libre3.onLog = appendLog
+            sensorStart = settings.libreCredentials?.startDate
+            sensorLife = settings.libreCredentials?.wearSeconds
             swap(to: libre3); startUploadIfNeeded(from: settings)
 
         case .libreLinkUp where !settings.libreEmail.trimmingCharacters(in: .whitespaces).isEmpty
@@ -124,7 +142,7 @@ final class CGMController: ObservableObject {
     }
 
     /// Kick off a new G6 sensor session on the live G6 source.
-    func startNewG6Session() { (source as? DexcomG6Source)?.beginNewSession() }
+    func startNewG6Session(code: String) { (source as? DexcomG6Source)?.beginNewSession(code: code) }
 
     private func appendLog(_ line: String) {
         DispatchQueue.main.async {

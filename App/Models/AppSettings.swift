@@ -126,7 +126,6 @@ final class AppSettings: ObservableObject {
     @Published var librePullOn: Bool { didSet { d.set(librePullOn, forKey: "librePullOn") } }
     // Direct Libre: the NFC-scanned sensor identity (JSON) and the mode toggle.
     @Published var libreSensorJSON: String { didSet { d.set(libreSensorJSON, forKey: "libreSensorJSON") } }
-    @Published var libreDirectOn: Bool { didSet { d.set(libreDirectOn, forKey: "libreDirectOn") } }
     // The single chosen input source. Exactly one source is ever used.
     @Published var inputSourceRaw: String { didSet { d.set(inputSourceRaw, forKey: "inputSourceRaw") } }
     // Direct Libre: the full NFC activation result (pin + BLE address), JSON.
@@ -200,7 +199,6 @@ final class AppSettings: ObservableObject {
         libreOutsideUS = d.object(forKey: "libreOutsideUS") as? Bool ?? false
         librePullOn = d.object(forKey: "librePullOn") as? Bool ?? false
         libreSensorJSON = d.object(forKey: "libreSensorJSON") as? String ?? ""
-        libreDirectOn = d.object(forKey: "libreDirectOn") as? Bool ?? false
         inputSourceRaw = d.object(forKey: "inputSourceRaw") as? String ?? "off"
         libreCredentialsJSON = d.object(forKey: "libreCredentialsJSON") as? String ?? ""
         if d.object(forKey: "inputSourceRaw") == nil {
@@ -234,12 +232,6 @@ final class AppSettings: ObservableObject {
         set { nightscoutSensorRaw = newValue.rawValue }
     }
 
-    /// A Dexcom transmitter serial means a direct Bluetooth pairing. With none,
-    /// the data is coming from an internet source (Nightscout or Dexcom Share).
-    var usingDirectPairing: Bool {
-        !transmitterID.trimmingCharacters(in: .whitespaces).isEmpty
-    }
-
     /// A Libre connected directly: direct mode on with a sensor scanned in.
     /// A direct connection knows its own hardware, so no dropdown is needed.
     var libreCredentials: Libre3Credentials? {
@@ -254,8 +246,6 @@ final class AppSettings: ObservableObject {
         }
     }
 
-    var libreDirectActive: Bool { libreDirectOn && libreCredentials != nil }
-
     var inputSource: InputSource {
         get { InputSource(rawValue: inputSourceRaw) ?? .off }
         set { inputSourceRaw = newValue.rawValue }
@@ -266,7 +256,12 @@ final class AppSettings: ObservableObject {
     /// bridge feeds (Nightscout, Dexcom Share, LibreLinkUp) can't tell the
     /// hardware, so those fall back to the dropdown label.
     var displaySensor: SensorType {
-        if libreDirectActive { return .libre3plus }
-        return usingDirectPairing ? sensorType : nightscoutSensor
+        switch inputSource {
+        case .libre3: return .libre3plus
+        case .g4:     return .g4
+        case .g6:     return .g6
+        case .g7:     return .g7
+        default:      return nightscoutSensor
+        }
     }
 }

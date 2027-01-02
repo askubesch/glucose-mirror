@@ -104,11 +104,8 @@ struct SettingsView: View {
                     if !libreNFC.status.isEmpty {
                         Text(libreNFC.status).font(.footnote).foregroundColor(.secondary)
                     }
-                    Toggle("Use direct Bluetooth when available", isOn: $settings.libreDirectOn)
-                }
-
-                NavigationLink { AlertsView() } label: {
-                    LabeledRow(title: "Alerts", value: "")
+                    LabeledRow(title: "Insertion Time", value: insertion)
+                    LabeledRow(title: "Sensor Expires", value: expiry)
                 }
 
                 if isDexcomSensor {
@@ -158,6 +155,10 @@ struct SettingsView: View {
                 Text("Input source")
             } footer: {
                 Text(sourceFooter)
+            }
+
+            Section("Alerts") {
+                NavigationLink { AlertsView() } label: { Text("Alerts") }
             }
 
             Section("Support") {
@@ -252,14 +253,15 @@ struct SettingsView: View {
         return .secondary
     }
 
+    // Only real, reported times for the sensor that is connected now.
     private var insertion: String {
-        guard let first = store.readings.first?.date else { return "—" }
-        return Self.fmt.string(from: first)
+        guard pickedIsConnected, let start = controller.sensorStart else { return "Not reported" }
+        return Self.fmt.string(from: start)
     }
     private var expiry: String {
-        guard let first = store.readings.first?.date else { return "—" }
-        let days: Double = settings.sensorType == .g4 ? 7 : (settings.sensorType == .g6 ? 10 : 10.5)
-        return Self.fmt.string(from: first.addingTimeInterval(days * 86400))
+        guard pickedIsConnected, let start = controller.sensorStart,
+              let life = controller.sensorLife else { return "Not reported" }
+        return Self.fmt.string(from: start.addingTimeInterval(life))
     }
     static let fmt: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "M/d/yy, h:mm a"; return f
