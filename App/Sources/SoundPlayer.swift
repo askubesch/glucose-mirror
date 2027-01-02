@@ -3,13 +3,9 @@ import AVFoundation
 /// Plays the bundled alert sounds. Only the two files Leila chose ship with
 /// the app: High_alert.mp4 and Low_alert.mp4.
 ///
-/// An alarm plays the sound 5 times with a pause between each, then stops on its
-/// own. Calling stop() cuts it short (used by the Silence button).
-///
-/// Silent means silent: this only plays while Gluco is on screen, in the audio
-/// category that obeys the iPhone's silent switch. Never use .playback here, it
-/// ignores the switch. In the background the alert's notification carries the
-/// sound, and iOS silences that itself.
+/// This is only the preview in an alert's settings. Real alerts sound through
+/// their notification. Silent means silent: the audio category here obeys the
+/// iPhone's silent switch. Never use .playback, it ignores the switch.
 final class SoundPlayer: NSObject, AVAudioPlayerDelegate {
     static let shared = SoundPlayer()
 

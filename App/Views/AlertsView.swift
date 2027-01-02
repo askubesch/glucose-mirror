@@ -9,7 +9,7 @@ struct AlertsView: View {
 
     var body: some View {
         List {
-            Section(footer: Text("Master switch. With it on, any alert below that is also on makes a sound. When the phone is on silent, alerts make no sound.")) {
+            Section(footer: Text("Master switch. With it on, any alert below that is also on sounds when Gluco isn't on screen. Opening Gluco silences it, and so does Silence on the alert. When Gluco is on screen you see a banner with no sound. When the phone is on silent, alerts make no sound.")) {
                 Toggle("Alerts", isOn: $settings.alertsEnabled)
             }
 

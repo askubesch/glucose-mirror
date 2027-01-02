@@ -9,8 +9,9 @@ import UserNotifications
 ///   • "Repeat": once it has fired, it stays quiet this many minutes before it can
 ///     fire again (the snooze). 0 means it fires once and waits for the value to
 ///     come back in range.
-/// When an alert fires it plays the sound 5 times with a pause, shows an in-app
-/// banner with a Silence button, and posts a notification for the background.
+/// Gluco not on screen: the alert sounds, through an iOS notification so the
+/// silent switch and Focus are obeyed. Opening Gluco silences it, and so does
+/// the Silence button on the notification. Gluco on screen: a banner, no sound.
 final class AlertEngine: ObservableObject {
     static let shared = AlertEngine()
 
@@ -20,8 +21,37 @@ final class AlertEngine: ObservableObject {
     private var outOfRangeSince: [String: Date] = [:]
     private var lastFired: [String: Date] = [:]
 
-    private let presenter = NoDataPresenter()
+    private let presenter = Presenter()
     private static let noDataID = "gluco.noData"
+    private static let categoryID = "gluco.glucoseAlert"
+    private static let silenceID = "gluco.silence"
+    private static let keys = ["urgentLow", "low", "high", "urgentHigh"]
+    private static func alertID(_ key: String) -> String { "gluco.alert." + key }
+
+    private init() {
+        // Set up at launch, so Silence works from the lock screen even if iOS
+        // has to start Gluco in the background to deliver it.
+        let center = UNUserNotificationCenter.current()
+        center.delegate = presenter
+        let silence = UNNotificationAction(identifier: Self.silenceID, title: "Silence", options: [])
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.categoryID, actions: [silence],
+                                   intentIdentifiers: [], options: [.customDismissAction])
+        ])
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in self?.opened() }
+    }
+
+    /// Opening Gluco silences the alarm. The banner stays so you can see what it was.
+    private func opened() {
+        stopSound()
+        if let key = active?.key { lastFired[key] = Date() }
+    }
+
+    private func stopSound() {
+        UNUserNotificationCenter.current()
+            .removeDeliveredNotifications(withIdentifiers: Self.keys.map { Self.alertID($0) })
+    }
 
     /// Hand iOS a "no readings" notification set for N minutes after the newest
     /// reading. Every new reading moves it later, so it only fires if they stop,
@@ -41,24 +71,37 @@ final class AlertEngine: ObservableObject {
                                          trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
     }
 
-    /// Shows the "no readings" notification even while the app is open. Glucose
-    /// alerts keep using the in-app banner there.
-    private final class NoDataPresenter: NSObject, UNUserNotificationCenterDelegate {
+    private final class Presenter: NSObject, UNUserNotificationCenterDelegate {
+        /// Called when a notification lands while Gluco is in front. With Gluco
+        /// covered (Notification Center, a call) alerts still have to sound.
         func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification,
                                     withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-            done(n.request.identifier == AlertEngine.noDataID ? [.banner, .sound] : [])
+            DispatchQueue.main.async {
+                let covered = UIApplication.shared.applicationState != .active
+                done(n.request.identifier == AlertEngine.noDataID || covered ? [.banner, .sound] : [])
+            }
+        }
+
+        /// Silence, or swiping the alert away, both silence it.
+        func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive r: UNNotificationResponse,
+                                    withCompletionHandler done: @escaping () -> Void) {
+            let quiet = [AlertEngine.silenceID, UNNotificationDismissActionIdentifier].contains(r.actionIdentifier)
+            let isAlert = r.notification.request.content.categoryIdentifier == AlertEngine.categoryID
+            DispatchQueue.main.async {
+                if quiet && isAlert { AlertEngine.shared.silence() }
+                done()
+            }
         }
     }
 
     func requestAuthorization() {
-        UNUserNotificationCenter.current().delegate = presenter
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
-    /// The Silence button: stop the sound, clear the banner, and start this alert's
-    /// snooze from the moment it was acknowledged.
+    /// Silence on the notification, or OK on the banner: stop the sound, clear the
+    /// banner, and start this alert's Repeat wait from now.
     func silence() {
-        SoundPlayer.shared.stop()
+        stopSound()
         if let key = active?.key { lastFired[key] = Date() }
         active = nil
     }
@@ -121,24 +164,21 @@ final class AlertEngine: ObservableObject {
 
     private func fire(key: String, style: String, sound: String, title: String, value: Int) {
         let onScreen = UIApplication.shared.applicationState == .active
-        if !onScreen {
-            // The notification below makes the sound, so the silent switch and
-            // Focus decide whether it is heard.
-        } else if style == "vibrate" {
+        if onScreen && style == "vibrate" {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-        } else {
-            SoundPlayer.shared.start(sound, times: 5)
         }
         DispatchQueue.main.async {
             self.active = ActiveAlarm(key: key, title: title, value: value)
         }
+        if onScreen { return }     // the banner is enough, no sound
         let content = UNMutableNotificationContent()
+        content.categoryIdentifier = Self.categoryID
         content.title = title
         content.body = "\(value) mg/dL"
         if style != "vibrate" {
             content.sound = UNNotificationSound(named: UNNotificationSoundName(SoundPlayer.notificationFile(for: sound)))
         }
-        let req = UNNotificationRequest(identifier: "\(title)-\(Date().timeIntervalSince1970)",
+        let req = UNNotificationRequest(identifier: Self.alertID(key),
                                         content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
     }

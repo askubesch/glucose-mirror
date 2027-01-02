@@ -103,7 +103,7 @@ struct NoDataWatcher: ViewModifier {
     private func arm() { AlertEngine.shared.armNoData(after: store.latest?.date, settings: settings) }
 }
 
-/// Red banner shown across the top when an alarm is sounding, with a Silence button.
+/// Banner shown across the top while an alert is active, with OK to dismiss it.
 struct AlarmBanner: View {
     let alarm: AlertEngine.ActiveAlarm
     let onSilence: () -> Void
@@ -121,7 +121,7 @@ struct AlarmBanner: View {
             }
             Spacer()
             Button(action: onSilence) {
-                Text("Silence").bold()
+                Text("OK").bold()
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(Color.white.opacity(0.25))
                     .clipShape(Capsule())
